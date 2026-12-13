@@ -4,6 +4,7 @@ import { round2 } from '../utils/currency';
 import { salesService } from '../services/salesService';
 import { cartKey, toCartItem, type CartItem } from '../types/pos';
 import { useNotifications } from './NotificationsContext';
+import { useRegister } from './RegisterContext';
 import type { Customer, PaymentPart, Product, ProductVariant, Sale, SaleLine } from '../types/domain';
 
 export type OrderType = 'dine_in' | 'take_away' | 'delivery';
@@ -66,6 +67,7 @@ function newKey(): string { return 'pos-' + Date.now() + '-' + Math.random().toS
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { addNotification } = useNotifications();
+  const { session: activeRegister } = useRegister();
   const [items, setItems] = useState<CartItem[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [orderDiscount, setOrderDiscountState] = useState(0);
@@ -185,6 +187,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       tax: totals.tax,
       total: totals.total,
       status: 'new',
+      counterId: activeRegister?.counterId || undefined,
     };
     try {
       let res;
@@ -196,7 +199,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch (err: any) {
       return { ok: false, message: err?.response?.data?.detail || err.message || 'Failed to send to kitchen.' };
     }
-  }, [items, orderDiscount, note, customer, orderType, activeTable, totals, refreshActiveOrders, resetCart]);
+  }, [items, orderDiscount, note, customer, orderType, activeTable, totals, refreshActiveOrders, resetCart, activeRegister?.counterId]);
 
   const resumeOrder = useCallback((id: string) => {
     const order = activeOrders.find((o) => o.id === id);
@@ -265,6 +268,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         note,
         orderType,
         orderId: editingOrderId ?? null,
+        counterId: activeRegister?.counterId || undefined,
       });
       if (editingOrderId) {
         await salesService.updateOrder(editingOrderId, { status: 'completed' });
@@ -274,7 +278,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setLastSale(sale);
       return sale;
     } finally { setCompleting(false); }
-  }, [completing, items, customer, totals, orderDiscount, note, orderType, addNotification, editingOrderId, refreshActiveOrders]);
+  }, [completing, items, customer, totals, orderDiscount, note, orderType, addNotification, editingOrderId, refreshActiveOrders, activeRegister?.counterId]);
 
   const startNewSale = useCallback(() => { resetCart(); setLastSale(null); }, [resetCart]);
 

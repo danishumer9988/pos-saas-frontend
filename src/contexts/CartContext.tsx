@@ -217,6 +217,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       availableStock: 0,
       dealId: dbItem.dealId || undefined,
       dealName: dbItem.dealId ? dbItem.name.replace('[DEAL] ', '') : undefined,
+      dealComponents: dbItem.dealId ? (dbItem.dealComponents ?? []).map((component: any) => ({
+        productId: component.productId, productName: component.name, quantity: component.quantity,
+        variantSku: component.sku, variantLabel: component.variantLabel || '',
+      })) : undefined,
     }));
     setItems(cartItems);
     setOrderDiscountState(order.discount);
@@ -238,7 +242,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const net = round2(gross - item.discount);
         const taxAmount = item.taxInclusive ? round2(net - net / (1 + item.taxRate / 100)) : round2(net * item.taxRate / 100);
         return {
-          productId: item.productId, name: item.name, sku: item.sku,
+          productId: item.dealId ? null : item.productId, dealId: item.dealId ?? null, name: item.name, sku: item.sku,
           unitPrice: item.unitPrice, quantity: item.quantity, discount: item.discount,
           taxRate: item.taxRate, taxAmount, total: item.taxInclusive ? net : round2(net + taxAmount),
         };

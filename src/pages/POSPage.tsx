@@ -149,6 +149,8 @@ export function POSPage() {
         productId: c.productId,
         productName: c.productName,
         quantity: c.quantity,
+        variantSku: c.variantSku,
+        variantLabel: c.variantLabel,
       })),
     };
     cart.addDealItem(dealCartItem);

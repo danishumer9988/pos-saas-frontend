@@ -65,7 +65,7 @@ export function CartItemRow({ item, allowPriceOverride, onQuantity, onStep, onPr
             <Stack spacing={0.25} sx={{ mt: 0.5, pl: 1, borderLeft: '2px solid', borderColor: 'divider' }}>
               {item.dealComponents.map((c, idx) => (
                 <Typography key={idx} variant="caption" color="text.secondary" display="block">
-                  {c.quantity}x {c.productName}
+                  {c.quantity}x {c.productName}{c.variantLabel ? ` (${c.variantLabel})` : ''}
                 </Typography>
               ))}
             </Stack>

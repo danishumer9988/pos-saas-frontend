@@ -4,6 +4,8 @@ export interface CartItemDealComponent {
   productId: string;
   productName: string;
   quantity: number;
+  variantSku?: string;
+  variantLabel?: string;
 }
 
 export interface CartItem {

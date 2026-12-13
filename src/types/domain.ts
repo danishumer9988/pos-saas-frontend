@@ -118,6 +118,7 @@ export type SaleStatus = 'paid' | 'pending' | 'partial' | 'cancelled' | 'refunde
 
 export interface SaleLine {
   productId: ID | null;
+  dealId?: ID | null;
   variantId?: ID;
   name: string;
   sku: string;

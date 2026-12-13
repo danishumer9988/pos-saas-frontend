@@ -86,7 +86,7 @@ export function DealsPopup({ open, deals, onClose, onSelectDeal }: DealsPopupPro
                     </Typography>
 
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem', mt: 0.5, display: 'block', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {deal.components.map((c: any) => `${c.quantity}x ${c.productName}`).join(', ')}
+                      {deal.components.map((c: any) => `${c.quantity}x ${c.productName}${c.variantLabel ? ` (${c.variantLabel})` : ''}`).join(', ')}
                     </Typography>
 
                     <Typography variant="body2" fontWeight={700} sx={{ color, mt: 0.5, fontSize: '0.8rem' }}>

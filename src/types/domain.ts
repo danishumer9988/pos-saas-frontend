@@ -283,6 +283,10 @@ export interface RegisterSession {
   cardSales: number;
   cashRefunds: number;
   expenses: number;
+  cashIn: number;
+  cashOut: number;
+  counterId?: ID | null;
+  counterName?: string | null;
   countedCash: number | null;
   openedAt: string;
   closedAt: string | null;

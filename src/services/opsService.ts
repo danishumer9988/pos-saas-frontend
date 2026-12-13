@@ -16,4 +16,8 @@ export const opsService = {
   getOpenRegister(): Promise<any> { return http.get<any>('/registers/current'); },
   openRegister(payload: any): Promise<any> { return http.post<any>('/registers', payload); },
   closeRegister(id: string, payload: any): Promise<any> { return http.post<any>(`/registers/${id}/close`, payload); },
+  listRegisterCashMovements(id: string): Promise<any[]> { return http.get<any[]>(`/registers/${id}/cash-movements`); },
+  createRegisterCashMovement(id: string, payload: { direction: 'in' | 'out'; amount: number; reason: string; note?: string }): Promise<any> { return http.post<any>(`/registers/${id}/cash-movements`, payload); },
+  handoverRegister(id: string, payload: { cashierId: string; note?: string }): Promise<any> { return http.post<any>(`/registers/${id}/handover`, payload); },
+  listRegisterHandovers(id: string): Promise<any[]> { return http.get<any[]>(`/registers/${id}/handovers`); },
 };

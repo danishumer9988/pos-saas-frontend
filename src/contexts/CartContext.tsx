@@ -256,7 +256,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cashierName: params.cashierName,
         lines,
         subtotal: totals.subtotal,
-        discount: totals.discount,
+        // The API calculates line discounts from each line. Send only the separate
+        // order-level discount here to avoid applying item discounts twice.
+        discount: orderDiscount,
         tax: totals.tax,
         total: totals.total,
         payments: params.payments,
@@ -272,7 +274,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setLastSale(sale);
       return sale;
     } finally { setCompleting(false); }
-  }, [completing, items, customer, totals, note, orderType, addNotification, editingOrderId, refreshActiveOrders]);
+  }, [completing, items, customer, totals, orderDiscount, note, orderType, addNotification, editingOrderId, refreshActiveOrders]);
 
   const startNewSale = useCallback(() => { resetCart(); setLastSale(null); }, [resetCart]);
 

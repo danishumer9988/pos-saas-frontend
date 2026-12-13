@@ -1,0 +1,19 @@
+/* Font imports must stay above everything else. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap');
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

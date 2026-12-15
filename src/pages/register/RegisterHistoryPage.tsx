@@ -15,14 +15,12 @@ export function RegisterHistoryPage() {
   const { data, loading, error, reload } = useAsync(() => opsService.listRegisters(), []);
 
   const columns: DataTableColumn<RegisterSession>[] = [
-  { id: 'register', label: 'Register', sortValue: (r) => r.registerName, render: (r) => r.counterName || r.registerName },
+  { id: 'register', label: 'Register', sortValue: (r) => r.registerName, render: (r) => r.registerName },
   { id: 'cashier', label: 'Cashier', sortValue: (r) => r.cashierName, render: (r) => r.cashierName },
   { id: 'opened', label: 'Opened', sortValue: (r) => r.openedAt, render: (r) => formatDateTime(r.openedAt) },
   { id: 'closed', label: 'Closed', render: (r) => r.closedAt ? formatDateTime(r.closedAt) : '—' },
   { id: 'opening', label: 'Float', align: 'right', optional: true, render: (r) => formatMoney(r.openingCash) },
   { id: 'cash', label: 'Cash sales', align: 'right', sortValue: (r) => r.cashSales, render: (r) => formatMoney(r.cashSales) },
-  { id: 'cashIn', label: 'Cash in', align: 'right', optional: true, render: (r) => formatMoney(r.cashIn || 0) },
-  { id: 'cashOut', label: 'Cash out', align: 'right', optional: true, render: (r) => formatMoney(r.cashOut || 0) },
   { id: 'expected', label: 'Expected', align: 'right', render: (r) => formatMoney(expectedCash(r)) },
   {
     id: 'counted',

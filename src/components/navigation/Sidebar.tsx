@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Collapse from '@mui/material/Collapse';
 import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -12,197 +16,410 @@ import Typography from '@mui/material/Typography';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import { Link as RouterLink, useLocation } from 'react-router-dom';
-import { NAV_SECTIONS } from './navConfig';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
+import LogoutIcon from '@mui/icons-material/Logout';
+import {
+  NAV_SECTIONS,
+  itemMatchesPath,
+  itemsForPath,
+  sectionForPath,
+  type SectionId,
+} from './navConfig';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSectionAccess } from '../../contexts/SectionAccessContext';
+import { setAccessToken } from '../../services/real/http';
 
 interface SidebarProps {
   collapsed: boolean;
   onNavigate?: () => void;
 }
 
+const focusRing = {
+  '&.Mui-focusVisible': {
+    outline: '2px solid',
+    outlineColor: 'primary.main',
+    outlineOffset: -2,
+  },
+} as const;
+
 export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
   const { pathname } = useLocation();
-  const { can, role } = useAuth();
-  
-  const [openSections, setOpenSections] = useState<string[]>(['Live POS', 'Insight & system']);
-  const [expandedItems, setExpandedItems] = useState<string[]>(() => {
-    const match = NAV_SECTIONS.flatMap((s) => s.items).find(
-      (item) => item.children && pathname.startsWith(item.to)
-    );
-    return match ? [match.label] : [];
-  });
+  const navigate = useNavigate();
+  const auth = useAuth();
+  const { can, role } = auth;
+  const { isUnlocked, requestUnlock, lockSection, lockAll } = useSectionAccess();
 
-  const toggleSection = (heading: string) =>
-    setOpenSections((current) =>
-      current.includes(heading) ? current.filter((l) => l !== heading) : [...current, heading]
-    );
+  const [openSection, setOpenSection] = useState<SectionId | null>(null);
+  const [openItems, setOpenItems] = useState<string[]>(() => itemsForPath(pathname));
+
+  useEffect(() => {
+    setOpenItems(itemsForPath(pathname));
+    const section = sectionForPath(pathname);
+    if (section && isUnlocked(section)) {
+      setOpenSection(section);
+    }
+  }, [pathname, isUnlocked]);
 
   const toggleItem = (label: string) =>
-    setExpandedItems((current) =>
-      current.includes(label) ? current.filter((l) => l !== label) : [...current, label]
+    setOpenItems((cur) =>
+      cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]
     );
 
-  const isActive = (to: string) => pathname === to || to !== '/dashboard' && pathname.startsWith(`${to}/`);
+  const handleSectionClick = (sectionId: SectionId) => {
+    if (!isUnlocked(sectionId)) {
+      requestUnlock(sectionId);
+      return;
+    }
+    setOpenSection((cur) => (cur === sectionId ? null : sectionId));
+  };
+
+  const handleLockSection = (sectionId: SectionId) => {
+    lockSection(sectionId);
+    setOpenSection((cur) => (cur === sectionId ? null : cur));
+  };
+
+  const handleLogout = async () => {
+    if (!window.confirm('Log out from this account?')) return;
+    lockAll();
+    setAccessToken(null);
+    try {
+      const logoutFn = (auth as unknown as { logout?: () => Promise<void> }).logout;
+      if (typeof logoutFn === 'function') {
+        await logoutFn();
+      }
+    } catch {
+      // Even if the endpoint call fails, clear local state and redirect.
+    }
+    navigate('/login');
+  };
+
+  const isActive = (to: string) => {
+    if (!to) return false;
+    if (pathname === to) return true;
+    return to !== '/dashboard' && pathname.startsWith(`${to}/`);
+  };
 
   return (
     <Box
       component="nav"
       aria-label="Main navigation"
-      sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflowY: 'auto', pb: 1 }}>
-      
+      sx={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        overflowY: 'auto',
+        pt: 0.5,
+        pb: 2,
+      }}
+    >
       {NAV_SECTIONS.map((section) => {
         const items = section.items.filter((item) => can(item.module, item.action ?? 'view'));
         if (!items.length) return null;
-        
-        const isSectionOpen = openSections.includes(section.heading);
 
-        return (
-          <Box key={section.heading}>
-            {!collapsed ? (
-              <ListItemButton 
-                onClick={() => toggleSection(section.heading)} 
-                sx={{ px: 2, pt: 2, pb: 0.5, minHeight: 32 }}
-              >
-                <ListItemText 
-                  primary={section.heading} 
-                  primaryTypographyProps={{ 
-                    variant: 'caption', 
-                    fontWeight: 700, 
-                    textTransform: 'uppercase', 
-                    letterSpacing: '0.08em', 
-                    color: 'text.secondary',
-                    fontSize: '0.6875rem'
-                  }} 
-                />
-                {isSectionOpen ? <ExpandLessIcon sx={{ fontSize: 16 }} /> : <ExpandMoreIcon sx={{ fontSize: 16 }} />}
-              </ListItemButton>
-            ) : (
-              <Divider sx={{ my: 1, mx: 1.5 }} />
-            )}
-            
-            <Collapse in={collapsed || isSectionOpen} unmountOnExit>
-              <List disablePadding sx={{ px: 1 }}>
-                {items.map((item) => {
-                  const active = isActive(item.to);
-                  const Icon = item.icon;
-                  const isItemOpen = expandedItems.includes(item.label);
+        const SectionIcon = section.icon;
+        const unlocked = isUnlocked(section.id);
+        const isOpen = unlocked && openSection === section.id;
+        const hasActiveChild = items.some((item) => itemMatchesPath(item, pathname));
 
-                  const button =
-                  <ListItemButton
-                    component={item.children ? 'div' : RouterLink}
-                    to={item.children ? undefined : item.to}
-                    onClick={() => {
-                      if (item.children) toggleItem(item.label);
-                      else onNavigate?.();
-                    }}
-                    selected={active}
+        // ---- Collapsed (icon rail) mode ----
+        if (collapsed) {
+          const first = items.find((i) => !i.comingSoon && i.to);
+          const tooltip = unlocked
+            ? section.label
+            : `${section.label} — locked (click to unlock)`;
+          const handleClick = () => {
+            if (!unlocked) {
+              requestUnlock(section.id);
+            } else if (first) {
+              navigate(first.to);
+              onNavigate?.();
+            }
+          };
+          return (
+            <Box key={section.id} sx={{ px: 1, py: 0.75 }}>
+              <Tooltip title={tooltip} placement="right">
+                <ListItemButton
+                  onClick={handleClick}
+                  selected={hasActiveChild}
+                  sx={{
+                    minHeight: 48,
+                    justifyContent: 'center',
+                    borderRadius: 1.5,
+                    position: 'relative',
+                    ...focusRing,
+                    '&.Mui-selected': {
+                      bgcolor: 'action.selected',
+                      '& .MuiListItemIcon-root': { color: 'primary.main' },
+                    },
+                  }}
+                >
+                  <ListItemIcon
                     sx={{
-                      minHeight: 40,
-                      px: collapsed ? 1.25 : 1.5,
-                      justifyContent: collapsed ? 'center' : 'flex-start',
-                      mb: 0.25,
+                      minWidth: 0,
+                      color: hasActiveChild ? 'primary.main' : 'text.secondary',
+                    }}
+                  >
+                    <SectionIcon />
+                  </ListItemIcon>
+                  {!unlocked && (
+                    <LockOutlinedIcon
+                      sx={{
+                        position: 'absolute',
+                        bottom: 6,
+                        right: 6,
+                        fontSize: 12,
+                        color: 'text.secondary',
+                      }}
+                    />
+                  )}
+                </ListItemButton>
+              </Tooltip>
+            </Box>
+          );
+        }
+
+        // ---- Expanded mode ----
+        return (
+          <Box key={section.id} sx={{ px: 1, pt: 1 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                mb: isOpen ? 1 : 0.25,
+              }}
+            >
+              <ListItemButton
+                onClick={() => handleSectionClick(section.id)}
+                aria-expanded={isOpen}
+                aria-label={unlocked ? section.label : `${section.label} (locked)`}
+                sx={{
+                  flex: 1,
+                  minHeight: 50,
+                  borderRadius: 1.5,
+                  px: 1.75,
+                  py: 1,
+                  bgcolor: isOpen ? 'action.selected' : 'transparent',
+                  '&:hover': { bgcolor: 'action.hover' },
+                  ...focusRing,
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: 38,
+                    color:
+                      isOpen || hasActiveChild || unlocked ? 'primary.main' : 'text.secondary',
+                  }}
+                >
+                  <SectionIcon />
+                </ListItemIcon>
+                <ListItemText
+                  primary={section.label}
+                  primaryTypographyProps={{
+                    fontSize: '0.9375rem',
+                    fontWeight: 700,
+                    color: isOpen || hasActiveChild ? 'primary.main' : 'text.primary',
+                  }}
+                />
+                {!unlocked ? (
+                  <LockOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                ) : isOpen ? (
+                  <ExpandLessIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                ) : (
+                  <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                )}
+              </ListItemButton>
+
+              {unlocked && (
+                <Tooltip title={`Lock ${section.label}`} placement="top">
+                  <IconButton
+                    size="small"
+                    onClick={() => handleLockSection(section.id)}
+                    aria-label={`Lock ${section.label}`}
+                    sx={{ mr: 0.25 }}
+                  >
+                    <LockOpenOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+
+            {unlocked && (
+              <Collapse in={isOpen} unmountOnExit timeout={200}>
+                <List disablePadding sx={{ pl: 1.5, pr: 0.5, pb: 1 }}>
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActive(item.to);
+                    const itemOpen = openItems.includes(item.label);
+                    const soon = item.comingSoon;
+                    const hasChildren = !!item.children?.length;
+
+                    const commonSx = {
+                      minHeight: 42,
+                      px: 1.5,
+                      py: 0.75,
+                      borderRadius: 1,
+                      mb: 0.5,
+                      ...focusRing,
                       '&.Mui-selected': {
                         bgcolor: 'action.selected',
                         '& .MuiListItemIcon-root': { color: 'primary.main' },
-                        '& .MuiListItemText-primary': { color: 'primary.main', fontWeight: 700 }
-                      }
-                    }}>
-                    
-                      <ListItemIcon sx={{ minWidth: collapsed ? 0 : 32, color: 'text.secondary' }}>
-                        <Icon fontSize="small" />
-                      </ListItemIcon>
-                      {!collapsed &&
-                    <>
-                          <ListItemText
-                        primary={item.label}
-                        primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 500 }} />
-                      
-                          {item.children && (
-                      isItemOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />)}
-                        </>
-                    }
-                    </ListItemButton>;
+                        '& .MuiListItemText-primary': {
+                          color: 'primary.main',
+                          fontWeight: 700,
+                        },
+                      },
+                    } as const;
 
-                  return (
-                    <Box key={item.label}>
-                      {collapsed ?
-                      <Tooltip title={item.label} placement="right">
-                          <Box>
-                            {item.children ?
+                    const content = (
+                      <>
+                        <ListItemIcon
+                          sx={{
+                            minWidth: 34,
+                            color: active ? 'primary.main' : 'text.secondary',
+                          }}
+                        >
+                          <Icon fontSize="small" />
+                        </ListItemIcon>
+                        <ListItemText
+                          primary={item.label}
+                          primaryTypographyProps={{
+                            fontSize: '0.8125rem',
+                            fontWeight: active ? 700 : 500,
+                            color: active ? 'primary.main' : 'text.primary',
+                          }}
+                        />
+                        {soon && (
+                          <Chip
+                            label="Soon"
+                            size="small"
+                            sx={{ height: 18, fontSize: '0.625rem', fontWeight: 600, ml: 1 }}
+                          />
+                        )}
+                        {hasChildren &&
+                          !soon &&
+                          (itemOpen ? (
+                            <ExpandLessIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                          ) : (
+                            <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                          ))}
+                      </>
+                    );
+
+                    return (
+                      <Box key={item.label}>
+                        {soon ? (
+                          <ListItemButton disabled sx={{ ...commonSx, opacity: 0.55 }}>
+                            {content}
+                          </ListItemButton>
+                        ) : hasChildren ? (
+                          <ListItemButton
+                            onClick={() => toggleItem(item.label)}
+                            selected={active}
+                            sx={commonSx}
+                          >
+                            {content}
+                          </ListItemButton>
+                        ) : (
                           <ListItemButton
                             component={RouterLink}
                             to={item.to}
                             onClick={onNavigate}
                             selected={active}
-                            sx={{ minHeight: 40, justifyContent: 'center', mb: 0.25 }}>
-                            
-                                <ListItemIcon sx={{ minWidth: 0, color: active ? 'primary.main' : 'text.secondary' }}>
-                                  <Icon fontSize="small" />
-                                </ListItemIcon>
-                              </ListItemButton> :
+                            sx={commonSx}
+                          >
+                            {content}
+                          </ListItemButton>
+                        )}
 
-                          button
-                          }
-                          </Box>
-                        </Tooltip> :
-
-                      button
-                      }
-
-                      {item.children && !collapsed &&
-                      <Collapse in={isItemOpen} unmountOnExit>
-                          <List disablePadding sx={{ pl: 3.5 }}>
-                            {item.children.map((child) =>
-                          <ListItemButton
-                            key={child.to}
-                            component={RouterLink}
-                            to={child.to}
-                            onClick={onNavigate}
-                            selected={pathname === child.to}
-                            sx={{ minHeight: 32, mb: 0.125 }}>
-                            
-                                <ListItemText
-                            primary={child.label}
-                            primaryTypographyProps={{
-                              fontSize: '0.8125rem',
-                              color: pathname === child.to ? 'primary.main' : 'text.secondary',
-                              fontWeight: pathname === child.to ? 700 : 500
-                            }} />
-                            
-                              </ListItemButton>
-                          )}
-                          </List>
-                        </Collapse>
-                      }
-                    </Box>);
-
-                })}
-              </List>
-            </Collapse>
-          </Box>);
-
+                        {hasChildren && !soon && (
+                          <Collapse in={itemOpen} unmountOnExit timeout={180}>
+                            <List disablePadding sx={{ pl: 3, mt: 0.25, mb: 0.5 }}>
+                              {item.children!.map((child) => {
+                                const childActive = isActive(child.to);
+                                return (
+                                  <ListItemButton
+                                    key={child.to}
+                                    component={RouterLink}
+                                    to={child.to}
+                                    onClick={onNavigate}
+                                    selected={childActive}
+                                    sx={{
+                                      minHeight: 34,
+                                      px: 1.25,
+                                      py: 0.5,
+                                      borderRadius: 1,
+                                      mb: 0.25,
+                                      ...focusRing,
+                                      '&.Mui-selected': {
+                                        bgcolor: 'action.selected',
+                                        '& .MuiListItemText-primary': {
+                                          color: 'primary.main',
+                                          fontWeight: 700,
+                                        },
+                                      },
+                                    }}
+                                  >
+                                    <ListItemText
+                                      primary={child.label}
+                                      primaryTypographyProps={{
+                                        fontSize: '0.75rem',
+                                        color: childActive ? 'primary.main' : 'text.secondary',
+                                        fontWeight: childActive ? 700 : 500,
+                                      }}
+                                    />
+                                  </ListItemButton>
+                                );
+                              })}
+                            </List>
+                          </Collapse>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </List>
+              </Collapse>
+            )}
+          </Box>
+        );
       })}
 
       <Box sx={{ mt: 'auto', pt: 2 }}>
         <Divider sx={{ mb: 1, mx: 1.5 }} />
-        {collapsed ?
-        <Tooltip title={`Signed in as ${role}`} placement="right">
+        {collapsed ? (
+          <Tooltip title={`Signed in as ${role}`} placement="right">
             <Stack alignItems="center" sx={{ py: 0.5 }}>
               <HelpOutlineIcon fontSize="small" color="disabled" />
             </Stack>
-          </Tooltip> :
-
-        <Box sx={{ px: 2 }}>
+          </Tooltip>
+        ) : (
+          <Box sx={{ px: 2 }}>
             <Typography variant="caption" color="text.secondary" display="block">
               Signed in as
             </Typography>
             <Typography variant="caption" fontWeight={700}>
               {role}
             </Typography>
+            <Button
+              fullWidth
+              variant="text"
+              color="error"
+              startIcon={<LogoutIcon />}
+              onClick={handleLogout}
+              sx={{
+                mt: 1,
+                justifyContent: 'flex-start',
+                px: 1,
+                textTransform: 'none',
+                fontWeight: 600,
+              }}
+            >
+              Logout
+            </Button>
           </Box>
-        }
+        )}
       </Box>
-    </Box>);
-
+    </Box>
+  );
 }

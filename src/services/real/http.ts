@@ -102,26 +102,14 @@ async function execute<T>(path: string, options: RequestOptions): Promise<T> {
   const data = parseBody(text);
 
   if (!response.ok) {
-    const record = data && typeof data === 'object' ? data as Record<string, unknown> : undefined;
-    const detail = record?.detail;
-    const message = typeof detail === 'string'
-      ? detail
-      : typeof record?.message === 'string'
-        ? record.message
+    const message =
+      data && typeof data === 'object' && 'detail' in data && typeof (data as { detail: unknown }).detail === 'string'
+        ? (data as { detail: string }).detail
         : `Request failed (${response.status}).`;
-    const rawFieldErrors = record?.field_errors && typeof record.field_errors === 'object'
-      ? record.field_errors as Record<string, unknown>
-      : record && !('detail' in record) && !('message' in record) ? record : undefined;
-    const fieldErrors: Record<string, string | string[]> | undefined = rawFieldErrors
-      ? Object.fromEntries(Object.entries(rawFieldErrors).map(([field, value]) => {
-          const messages = Array.isArray(value) ? value : [value];
-          return [field, messages.flatMap((entry) => {
-            if (typeof entry === 'string') return [entry];
-            if (entry && typeof entry === 'object' && 'string' in entry && typeof (entry as { string: unknown }).string === 'string') return [(entry as { string: string }).string];
-            return [];
-          })];
-        }).filter(([, value]) => Array.isArray(value) && value.length > 0))
-      : undefined;
+    const fieldErrors =
+      data && typeof data === 'object' && 'field_errors' in data
+        ? (data as { field_errors: Record<string, string | string[]> }).field_errors
+        : undefined;
     throw new ApiError(response.status, message, fieldErrors);
   }
 

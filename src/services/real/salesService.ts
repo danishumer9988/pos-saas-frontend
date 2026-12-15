@@ -27,7 +27,6 @@ export interface CreateSalePayload {
   note?: string;
   orderType?: string;
   orderId?: string | null;
-  counterId?: string;
 }
 
 export const salesService = {

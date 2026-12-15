@@ -10,6 +10,9 @@ import { Sidebar } from '../navigation/Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { SessionExpiredDialog } from './SessionExpiredDialog';
 import { GlobalSearch } from '../navigation/GlobalSearch';
+import { SectionGate } from './SectionGate';
+import { SectionPasswordDialog } from '../navigation/SectionPasswordDialog';
+import { SectionAccessProvider } from '../../contexts/SectionAccessContext';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useHotkeys } from '../../hooks/useHotkeys';
 
@@ -35,7 +38,7 @@ export function AppLayout() {
   }, [pathname]);
 
   useHotkeys({
-    'Ctrl+K': () => setSearchOpen(true)
+    'Ctrl+K': () => setSearchOpen(true),
   });
 
   const toggleSidebar = () => {
@@ -44,80 +47,97 @@ export function AppLayout() {
   };
 
   return (
-    <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden', bgcolor: 'background.default' }}>
-      <Box className="no-print">
-        <Header onToggleSidebar={toggleSidebar} onOpenSearch={() => setSearchOpen(true)} />
-      </Box>
-
-      <Drawer
-        variant="permanent"
-        open
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width,
-          flexShrink: 0,
-          transition: theme.transitions.create('width', { duration: 180 }),
-          '& .MuiDrawer-paper': {
-            width,
-            boxSizing: 'border-box',
-            borderRight: 1,
-            borderColor: 'divider',
-            bgcolor: 'background.paper',
-            overflowX: 'hidden',
-            transition: theme.transitions.create('width', { duration: 180 })
-          }
-        }}
-        className="no-print">
-        <Toolbar variant="dense" sx={{ minHeight: 56 }} />
-        <Sidebar collapsed={collapsed} />
-      </Drawer>
-
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        ModalProps={{ keepMounted: true }}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { width: EXPANDED_WIDTH, boxSizing: 'border-box' }
-        }}
-        className="no-print">
-        <Toolbar variant="dense" sx={{ minHeight: 56 }} />
-        <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
-      </Drawer>
-
+    <SectionAccessProvider>
       <Box
-        component="main"
         sx={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
           display: 'flex',
-          flexDirection: 'column',
+          height: '100vh',
           overflow: 'hidden',
-          pb: { xs: 8, md: 0 }
-        }}>
-        {/* Fixed header spacer */}
-        <Toolbar variant="dense" sx={{ minHeight: 56, flexShrink: 0 }} className="no-print" />
+          bgcolor: 'background.default',
+        }}
+      >
+        <Box className="no-print">
+          <Header
+            onToggleSidebar={toggleSidebar}
+            onOpenSearch={() => setSearchOpen(true)}
+          />
+        </Box>
 
-        {/* Page content area — the ONLY scrollable region should be inside Outlet pages */}
+        <Drawer
+          variant="permanent"
+          open
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            width,
+            flexShrink: 0,
+            transition: theme.transitions.create('width', { duration: 180 }),
+            '& .MuiDrawer-paper': {
+              width,
+              boxSizing: 'border-box',
+              borderRight: 1,
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+              overflowX: 'hidden',
+              transition: theme.transitions.create('width', { duration: 180 }),
+            },
+          }}
+          className="no-print"
+        >
+          <Toolbar variant="dense" sx={{ minHeight: 56 }} />
+          <Sidebar collapsed={collapsed} />
+        </Drawer>
+
+        <Drawer
+          variant="temporary"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          ModalProps={{ keepMounted: true }}
+          sx={{
+            display: { xs: 'block', md: 'none' },
+            '& .MuiDrawer-paper': { width: EXPANDED_WIDTH, boxSizing: 'border-box' },
+          }}
+          className="no-print"
+        >
+          <Toolbar variant="dense" sx={{ minHeight: 56 }} />
+          <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
+        </Drawer>
+
         <Box
+          component="main"
           sx={{
             flex: 1,
-            minHeight: 0,
             minWidth: 0,
-            p: isPos ? { xs: 1, md: 1.5 } : { xs: 2, md: 3 },
+            minHeight: 0,
             display: 'flex',
             flexDirection: 'column',
-            overflow: 'auto'
-          }}>
-          <Outlet />
-        </Box>
-      </Box>
+            overflow: 'hidden',
+            pb: { xs: 8, md: 0 },
+          }}
+        >
+          <Toolbar variant="dense" sx={{ minHeight: 56, flexShrink: 0 }} className="no-print" />
 
-      <MobileBottomNav />
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <SessionExpiredDialog />
-    </Box>
+          <Box
+            sx={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              p: isPos ? { xs: 1, md: 1.5 } : { xs: 2, md: 3 },
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'auto',
+            }}
+          >
+            <SectionGate>
+              <Outlet />
+            </SectionGate>
+          </Box>
+        </Box>
+
+        <MobileBottomNav />
+        <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <SessionExpiredDialog />
+        <SectionPasswordDialog />
+      </Box>
+    </SectionAccessProvider>
   );
 }

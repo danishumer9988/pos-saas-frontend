@@ -86,7 +86,7 @@ export function CloseRegisterPage() {
     <>
       <PageHeader
         title="Close register"
-        description={`${session.counterName || session.registerName} · opened ${formatDateTime(session.openedAt)} by ${session.cashierName}`}
+        description={`${session.registerName} · opened ${formatDateTime(session.openedAt)} by ${session.cashierName}`}
         crumbs={[{ label: 'Cash register', to: '/register' }, { label: 'Close' }]} />
       
 
@@ -95,8 +95,6 @@ export function CloseRegisterPage() {
           <Stack spacing={1}>
             {[
             ['Opening float', session.openingCash],
-            ['Cash added', session.cashIn || 0],
-            ['Cash removed', -(session.cashOut || 0)],
             ['Cash sales', session.cashSales],
             ['Cash refunds', -session.cashRefunds],
             ['Cash expenses', -session.expenses]].

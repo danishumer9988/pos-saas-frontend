@@ -36,7 +36,6 @@ const StockCountsPage = lazyPage(() => import('./pages/inventory/StockCountsPage
 const BarcodeLabelsPage = lazyPage(() => import('./pages/inventory/BarcodeLabelsPage'), 'BarcodeLabelsPage');
 const SalesPage = lazyPage(() => import('./pages/sales/SalesPage'), 'SalesPage');
 const InvoiceDetailPage = lazyPage(() => import('./pages/sales/InvoiceDetailPage'), 'InvoiceDetailPage');
-const ReturnsPage = lazyPage(() => import('./pages/sales/ReturnsPage'), 'ReturnsPage');
 const NewReturnPage = lazyPage(() => import('./pages/sales/NewReturnPage'), 'NewReturnPage');
 const PurchasesPage = lazyPage(() => import('./pages/purchases/PurchasesPage'), 'PurchasesPage');
 const PurchaseFormPage = lazyPage(() => import('./pages/purchases/PurchaseFormPage'), 'PurchaseFormPage');

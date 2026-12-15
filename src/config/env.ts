@@ -15,14 +15,24 @@ function readEnv(): AppEnv {
 
   if (!useMock) {
     if (!rawUrl) throw new Error('VITE_API_URL is required when VITE_USE_MOCK is false.');
-    let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      throw new Error(`VITE_API_URL is not a valid URL: ${rawUrl}`);
-    }
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error(`VITE_API_URL must be http or https: ${rawUrl}`);
+
+    // Allow either an absolute URL (http/https) or a relative path like "/api".
+    // Relative paths are used in production with a Vercel rewrite so browser
+    // requests stay same-origin (so the SameSite=Lax refresh cookie is sent).
+    if (/^https?:\/\//i.test(rawUrl)) {
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        throw new Error(`VITE_API_URL is not a valid URL: ${rawUrl}`);
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error(`VITE_API_URL must be http or https: ${rawUrl}`);
+      }
+    } else if (!rawUrl.startsWith('/')) {
+      throw new Error(
+        `VITE_API_URL must be an absolute URL or a path starting with "/": ${rawUrl}`
+      );
     }
   }
 

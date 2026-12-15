@@ -14,6 +14,9 @@ export function getAccessToken(): string | null {
 let refreshPromise: Promise<void> | null = null;
 
 async function runRefresh(): Promise<void> {
+  // With VITE_API_URL=/api this is a same-origin call (relative URL), so
+  // the SameSite=Lax refresh cookie is sent. With an absolute VITE_API_URL
+  // (dev: http://localhost:8000/api) it's cross-origin but same-site.
   const response = await fetch(`${env.apiUrl}/auth/refresh/`, {
     method: 'POST',
     credentials: 'include',
@@ -45,17 +48,29 @@ export interface RequestOptions {
 /**
  * Every Django route ends with a slash. Trailing slash is enforced here so
  * callers never have to remember it and APPEND_SLASH never 500s a POST.
+ *
+ * Supports two VITE_API_URL shapes:
+ *  - Absolute (dev): http://localhost:8000/api → returns full https/http URL.
+ *  - Relative (prod with Vercel rewrite): /api → returns a same-origin path
+ *    so fetch resolves against the current origin, no CORS preflight, and
+ *    SameSite=Lax cookies are sent.
  */
 function buildUrl(path: string, query?: object): string {
   let normalized = path.startsWith('/') ? path : `/${path}`;
   if (!normalized.endsWith('/')) normalized = `${normalized}/`;
-  const url = new URL(`${env.apiUrl}${normalized}`);
+  const combined = `${env.apiUrl}${normalized}`;
+  const isAbsolute = /^https?:\/\//i.test(combined);
+  const url = isAbsolute
+    ? new URL(combined)
+    : new URL(combined, window.location.origin);
   if (query) {
     for (const [k, v] of Object.entries(query)) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     }
   }
-  return url.toString();
+  // Keep the request relative in the browser when the base URL is relative —
+  // this is what makes the Vercel rewrite behave as a same-origin call.
+  return isAbsolute ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 function parseBody(text: string): unknown {
@@ -103,7 +118,10 @@ async function execute<T>(path: string, options: RequestOptions): Promise<T> {
 
   if (!response.ok) {
     const message =
-      data && typeof data === 'object' && 'detail' in data && typeof (data as { detail: unknown }).detail === 'string'
+      data &&
+      typeof data === 'object' &&
+      'detail' in data &&
+      typeof (data as { detail: unknown }).detail === 'string'
         ? (data as { detail: string }).detail
         : `Request failed (${response.status}).`;
     const fieldErrors =

@@ -33,13 +33,11 @@ export interface NavChild {
 
 export interface NavItem {
   label: string;
-  /** Empty string when comingSoon — no route yet. */
   to: string;
   icon: SvgIconComponent;
   module: ModuleKey;
   action?: ActionKey;
   children?: NavChild[];
-  /** Item is listed for visibility but has no live page yet. */
   comingSoon?: boolean;
 }
 
@@ -50,10 +48,6 @@ export interface NavSection {
   items: NavItem[];
 }
 
-/**
- * Two top-level sections only. Every route appears at most once across the
- * whole tree — no duplicated entries, no orphan routes.
- */
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'live-pos',
@@ -62,46 +56,13 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: DashboardOutlinedIcon, module: 'dashboard' },
       { label: 'Take an Order', to: '/pos', icon: PointOfSaleIcon, module: 'pos' },
-      {
-        label: 'Orders',
-        to: '/sales',
-        icon: ReceiptLongOutlinedIcon,
-        module: 'sales',
-        children: [
-          { label: 'All orders', to: '/sales' },
-          { label: 'Returns', to: '/sales/returns' },
-        ],
-      },
+      { label: 'Orders', to: '/sales', icon: ReceiptLongOutlinedIcon, module: 'sales' },
       { label: 'Kitchen Display', to: '/kitchen', icon: RestaurantIcon, module: 'pos' },
       { label: 'Tables & Floor Plan', to: '/tables', icon: ChairOutlinedIcon, module: 'pos' },
-      {
-        label: 'Reservation & Waiting List',
-        to: '',
-        icon: EventSeatIcon,
-        module: 'pos',
-        comingSoon: true,
-      },
-      {
-        label: 'Dine-In Management',
-        to: '',
-        icon: LocalDiningIcon,
-        module: 'pos',
-        comingSoon: true,
-      },
-      {
-        label: 'Takeaway Management',
-        to: '',
-        icon: TakeoutDiningIcon,
-        module: 'pos',
-        comingSoon: true,
-      },
-      {
-        label: 'Delivery Management',
-        to: '',
-        icon: DeliveryDiningIcon,
-        module: 'pos',
-        comingSoon: true,
-      },
+      { label: 'Reservation & Waiting List', to: '/reservations', icon: EventSeatIcon, module: 'pos' },
+      { label: 'Dine-In Management', to: '', icon: LocalDiningIcon, module: 'pos', comingSoon: true },
+      { label: 'Takeaway Management', to: '', icon: TakeoutDiningIcon, module: 'pos', comingSoon: true },
+      { label: 'Delivery Management', to: '', icon: DeliveryDiningIcon, module: 'pos', comingSoon: true },
       {
         label: 'Inventory & Stock Management',
         to: '/inventory',
@@ -115,18 +76,8 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Barcode labels', to: '/inventory/barcodes' },
         ],
       },
-      {
-        label: 'Customer Management',
-        to: '/customers',
-        icon: PeopleAltOutlinedIcon,
-        module: 'customers',
-      },
-      {
-        label: 'Staff & Attendance Management',
-        to: '/employees',
-        icon: BadgeOutlinedIcon,
-        module: 'employees',
-      },
+      { label: 'Customer Management', to: '/customers', icon: PeopleAltOutlinedIcon, module: 'customers' },
+      { label: 'Staff & Attendance Management', to: '/employees', icon: BadgeOutlinedIcon, module: 'employees' },
       {
         label: 'Payment & Financial Transactions',
         to: '/register',
@@ -139,12 +90,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Session history', to: '/register/history' },
         ],
       },
-      {
-        label: 'Tax & Service Charge Management',
-        to: '/settings/tax',
-        icon: PercentIcon,
-        module: 'settings',
-      },
+      { label: 'Tax & Service Charge Management', to: '/settings/tax', icon: PercentIcon, module: 'settings' },
       {
         label: 'Reports & Analysis',
         to: '/reports',
@@ -159,12 +105,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Tax', to: '/reports/tax' },
         ],
       },
-      {
-        label: 'Notifications',
-        to: '/notifications',
-        icon: NotificationsOutlinedIcon,
-        module: 'notifications',
-      },
+      { label: 'Notifications', to: '/notifications', icon: NotificationsOutlinedIcon, module: 'notifications' },
     ],
   },
   {
@@ -196,12 +137,7 @@ export const NAV_SECTIONS: NavSection[] = [
       },
       { label: 'Suppliers', to: '/suppliers', icon: StorefrontOutlinedIcon, module: 'suppliers' },
       { label: 'Expenses', to: '/expenses', icon: PaymentsOutlinedIcon, module: 'expenses' },
-      {
-        label: 'Roles & Permissions',
-        to: '/settings/roles',
-        icon: AdminPanelSettingsOutlinedIcon,
-        module: 'settings',
-      },
+      { label: 'Roles & Permissions', to: '/settings/roles', icon: AdminPanelSettingsOutlinedIcon, module: 'settings' },
       {
         label: 'Business Settings',
         to: '/settings/business',
@@ -223,10 +159,6 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
-/**
- * True if the item (or one of its children) owns the given pathname.
- * comingSoon items never match — they have no route.
- */
 export function itemMatchesPath(item: NavItem, pathname: string): boolean {
   if (item.comingSoon || !item.to) return false;
   if (pathname === item.to) return true;
@@ -237,7 +169,6 @@ export function itemMatchesPath(item: NavItem, pathname: string): boolean {
   return false;
 }
 
-/** Which section owns this path? Used to auto-expand on load and on route change. */
 export function sectionForPath(pathname: string): SectionId | null {
   for (const section of NAV_SECTIONS) {
     if (section.items.some((item) => itemMatchesPath(item, pathname))) {
@@ -247,7 +178,6 @@ export function sectionForPath(pathname: string): SectionId | null {
   return null;
 }
 
-/** Labels of items whose children match this path — for auto-expanding submenus. */
 export function itemsForPath(pathname: string): string[] {
   return NAV_SECTIONS.flatMap((s) => s.items)
     .filter(
@@ -258,7 +188,6 @@ export function itemsForPath(pathname: string): string[] {
     .map((item) => item.label);
 }
 
-/** Mobile bottom-nav shortcuts — kept for MobileBottomNav.tsx. */
 export const MOBILE_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: DashboardOutlinedIcon, module: 'dashboard' },
   { label: 'Take an Order', to: '/pos', icon: PointOfSaleIcon, module: 'pos' },

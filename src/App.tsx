@@ -71,6 +71,7 @@ const RolesSettingsPage = lazyPage(() => import('./pages/settings/RolesSettingsP
 const PrinterSettingsPage = lazyPage(() => import('./pages/settings/PrinterSettingsPage'), 'PrinterSettingsPage');
 const BackupSettingsPage = lazyPage(() => import('./pages/settings/BackupSettingsPage'), 'BackupSettingsPage');
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'), 'NotFoundPage');
+const ReservationsPage = lazyPage(() => import('./pages/reservations/ReservationsPage'), 'ReservationsPage');
 
 function PageFallback() {
   return (
@@ -116,7 +117,7 @@ export function App() {
                 <Route path="/inventory/barcodes" element={<RequirePermission module="inventory"><BarcodeLabelsPage /></RequirePermission>} />
 
                 <Route path="/sales" element={<RequirePermission module="sales"><SalesPage /></RequirePermission>} />
-                <Route path="/sales/returns" element={<RequirePermission module="sales"><ReturnsPage /></RequirePermission>} />
+                <Route path="/sales/returns" element={<Navigate to="/sales?tab=returns" replace />} />
                 <Route path="/sales/returns/new" element={<RequirePermission module="sales" action="refund"><NewReturnPage /></RequirePermission>} />
                 <Route path="/sales/:id" element={<RequirePermission module="sales"><InvoiceDetailPage /></RequirePermission>} />
 
@@ -162,7 +163,7 @@ export function App() {
                 <Route path="/settings/printer" element={<RequirePermission module="settings" action="edit"><PrinterSettingsPage /></RequirePermission>} />
                 <Route path="/settings/backup" element={<RequirePermission module="settings" action="edit"><BackupSettingsPage /></RequirePermission>} />
 
-
+                <Route path="/reservations" element={<RequirePermission module="pos"><ReservationsPage /></RequirePermission>} />
 
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

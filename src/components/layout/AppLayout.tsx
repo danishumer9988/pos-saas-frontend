@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
 import Drawer from '@mui/material/Drawer';
 import Toolbar from '@mui/material/Toolbar';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -18,6 +19,14 @@ import { useHotkeys } from '../../hooks/useHotkeys';
 
 const EXPANDED_WIDTH = 248;
 const COLLAPSED_WIDTH = 64;
+
+function PageFallback() {
+  return (
+    <Box sx={{ display: 'grid', placeItems: 'center', flex: 1, minHeight: 280 }}>
+      <CircularProgress size={28} />
+    </Box>
+  );
+}
 
 export function AppLayout() {
   const theme = useTheme();
@@ -127,9 +136,11 @@ export function AppLayout() {
               overflow: 'auto',
             }}
           >
-            <SectionGate>
-              <Outlet />
-            </SectionGate>
+            <Suspense fallback={<PageFallback />}>
+              <SectionGate>
+                <Outlet />
+              </SectionGate>
+            </Suspense>
           </Box>
         </Box>
 

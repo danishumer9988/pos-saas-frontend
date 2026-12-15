@@ -22,16 +22,18 @@ interface VerifyResponse {
 }
 
 export function SectionPasswordDialog() {
-  const { pendingSection, cancelUnlock, markUnlocked } = useSectionAccess();
+  const { pendingSection, cancelUnlock, markUnlocked, isUnlocked } = useSectionAccess();
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submittingRef = useRef(false);
 
-  const open = pendingSection !== null;
+  // Bulletproof: never show the dialog if the section is already unlocked.
+  const open = pendingSection !== null && !isUnlocked(pendingSection);
   const sectionLabel = pendingSection === 'live-pos' ? 'Live POS' : 'Admin';
 
+  // Reset form when a new unlock request starts.
   useEffect(() => {
     if (pendingSection) {
       setPassword('');
@@ -41,6 +43,13 @@ export function SectionPasswordDialog() {
       submittingRef.current = false;
     }
   }, [pendingSection]);
+
+  // If the section becomes unlocked while pending (e.g. race), cancel pending.
+  useEffect(() => {
+    if (pendingSection && isUnlocked(pendingSection)) {
+      cancelUnlock();
+    }
+  }, [pendingSection, isUnlocked, cancelUnlock]);
 
   const handleClose = () => {
     if (loading) return;
@@ -64,9 +73,9 @@ export function SectionPasswordDialog() {
       if (res.unlocked) {
         markUnlocked(pendingSection);
         cancelUnlock();
-      } else {
-        setError('Verification failed. Please try again.');
+        return;
       }
+      setError('Verification failed. Please try again.');
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message || 'Verification failed.');

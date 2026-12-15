@@ -1,5 +1,6 @@
-import { http, setAccessToken } from './http';
+import { http, refreshSession, setAccessToken } from './http';
 import type { AuthUser, SignupPayload, ProfileUpdatePayload } from '../auth-types';
+import { clearSectionAccess } from '../../contexts/sectionAccessStorage';
 
 interface LoginResponse {
   access_token: string;
@@ -8,6 +9,7 @@ interface LoginResponse {
 
 export const authService = {
   async signup(payload: SignupPayload): Promise<AuthUser> {
+    clearSectionAccess();
     const res = await http.post<LoginResponse>('/auth/signup', {
       company_name: payload.companyName,
       full_name: payload.fullName,
@@ -23,6 +25,7 @@ export const authService = {
     password: string;
     remember: boolean;
   }): Promise<AuthUser> {
+    clearSectionAccess();
     const res = await http.post<LoginResponse>('/auth/login', {
       email: payload.identifier,
       password: payload.password,
@@ -33,9 +36,7 @@ export const authService = {
   },
 
   async refresh(): Promise<AuthUser> {
-    const res = await http.post<LoginResponse>('/auth/refresh', undefined, {
-      retryOn401: false,
-    });
+    const res = await refreshSession();
     setAccessToken(res.access_token);
     return res.user;
   },
@@ -53,6 +54,7 @@ export const authService = {
       await http.post<void>('/auth/logout');
     } finally {
       setAccessToken(null);
+      clearSectionAccess();
     }
   },
 

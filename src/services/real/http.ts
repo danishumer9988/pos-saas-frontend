@@ -1,5 +1,6 @@
 import { env } from '../../config/env';
 import { ApiError, NetworkError, type HttpMethod } from '../transport';
+import type { AuthUser } from '../auth-types';
 
 let accessToken: string | null = null;
 
@@ -11,22 +12,27 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-let refreshPromise: Promise<void> | null = null;
+let refreshPromise: Promise<{ access_token: string; user: AuthUser }> | null = null;
 
-async function runRefresh(): Promise<void> {
-  // With VITE_API_URL=/api this is a same-origin call (relative URL), so
-  // the SameSite=Lax refresh cookie is sent. With an absolute VITE_API_URL
-  // (dev: http://localhost:8000/api) it's cross-origin but same-site.
+async function runRefresh(): Promise<{ access_token: string; user: AuthUser }> {
   const response = await fetch(`${env.apiUrl}/auth/refresh/`, {
     method: 'POST',
     credentials: 'include',
   });
   if (!response.ok) throw new ApiError(response.status, 'Session expired.');
-  const data = (await response.json()) as { access_token?: string };
+  const data = (await response.json()) as { access_token?: string; user?: AuthUser };
   accessToken = data.access_token ?? null;
+  return {
+    access_token: data.access_token ?? '',
+    user: data.user ?? ({} as AuthUser),
+  };
 }
 
-function refreshOnce(): Promise<void> {
+/**
+ * Single-flight refresh. Any number of callers (AuthContext boot,
+ * 401 retries, authService.refresh) share the same in-flight request.
+ */
+export function refreshSession(): Promise<{ access_token: string; user: AuthUser }> {
   if (!refreshPromise) {
     refreshPromise = runRefresh().finally(() => {
       refreshPromise = null;
@@ -49,27 +55,21 @@ export interface RequestOptions {
  * Every Django route ends with a slash. Trailing slash is enforced here so
  * callers never have to remember it and APPEND_SLASH never 500s a POST.
  *
- * Supports two VITE_API_URL shapes:
- *  - Absolute (dev): http://localhost:8000/api → returns full https/http URL.
- *  - Relative (prod with Vercel rewrite): /api → returns a same-origin path
- *    so fetch resolves against the current origin, no CORS preflight, and
- *    SameSite=Lax cookies are sent.
+ * Supports:
+ *  - Absolute VITE_API_URL (dev: http://localhost:8000/api)
+ *  - Relative VITE_API_URL (prod: /api via Vercel rewrite) -> same-origin fetch
  */
 function buildUrl(path: string, query?: object): string {
   let normalized = path.startsWith('/') ? path : `/${path}`;
   if (!normalized.endsWith('/')) normalized = `${normalized}/`;
   const combined = `${env.apiUrl}${normalized}`;
   const isAbsolute = /^https?:\/\//i.test(combined);
-  const url = isAbsolute
-    ? new URL(combined)
-    : new URL(combined, window.location.origin);
+  const url = isAbsolute ? new URL(combined) : new URL(combined, window.location.origin);
   if (query) {
     for (const [k, v] of Object.entries(query)) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     }
   }
-  // Keep the request relative in the browser when the base URL is relative —
-  // this is what makes the Vercel rewrite behave as a same-origin call.
   return isAbsolute ? url.toString() : `${url.pathname}${url.search}`;
 }
 
@@ -104,7 +104,7 @@ async function execute<T>(path: string, options: RequestOptions): Promise<T> {
 
   if (response.status === 401 && options.retryOn401 !== false) {
     try {
-      await refreshOnce();
+      await refreshSession();
     } catch {
       throw new ApiError(401, 'Session expired. Please sign in again.');
     }

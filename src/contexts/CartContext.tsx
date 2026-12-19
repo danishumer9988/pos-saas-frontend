@@ -1,295 +1,630 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { computeCart, type CartTotals } from '../utils/cartMath';
-import { round2 } from '../utils/currency';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { Customer, PaymentPart, Product, ProductVariant } from '../types/domain';
+import type { CartItem } from '../types/pos';
+import { http } from '../services/real/http';
 import { salesService } from '../services/salesService';
-import { cartKey, toCartItem, type CartItem } from '../types/pos';
-import { useNotifications } from './NotificationsContext';
-import type { Customer, PaymentPart, Product, ProductVariant, Sale, SaleLine } from '../types/domain';
 
-export type OrderType = 'dine_in' | 'take_away' | 'delivery';
-
-export interface OrderItemDB {
+export interface MinimalCustomer {
   id: string;
-  orderNo: string;
-  status: string;
-  orderType: OrderType;
-  tableId?: string;
-  tableName?: string;
-  customerId?: string;
-  customerName?: string;
-  customerPhone?: string;
+  name: string;
+  phone: string;
+}
+
+export interface CartTotals {
+  quantity: number;
+  itemCount: number;
   subtotal: number;
+  lineDiscount: number;
+  orderDiscount: number;
   discount: number;
   tax: number;
   total: number;
-  note: string;
-  createdAt: string;
-  items: any[];
 }
 
-export interface CartActionResult { ok: boolean; message?: string; order?: OrderItemDB; }
+type CartItemExt = CartItem & {
+  backendId?: string;
+  sourceOrderId?: string;
+  sendToKitchen?: boolean;
+  note?: string;
+  dealName?: string;
+  dealComponents?: Array<{
+    productId: string;
+    productName: string;
+    quantity: number;
+    variantSku?: string;
+    variantLabel?: string;
+  }>;
+};
+
+export type OrderItemDB = any;
+
+type OrderType = 'dine_in' | 'take_away' | 'delivery';
+
+interface SendResult {
+  ok: boolean;
+  message?: string;
+  order?: any;
+}
 
 interface CartContextValue {
-  items: CartItem[];
+  items: CartItemExt[];
+  totals: CartTotals;
   customer: Customer | null;
-  orderDiscount: number;
   note: string;
   orderType: OrderType;
-  totals: CartTotals;
-  activeOrders: OrderItemDB[];
+  activeTable: { id: string; name: string } | null;
+  orderDiscount: number;
   editingOrderId: string | null;
+  editingOrderIds: string[];
   completing: boolean;
-  lastSale: Sale | null;
-  addProduct: (product: Product, variant?: ProductVariant, quantity?: number) => CartActionResult;
-  addDealItem: (item: CartItem) => void;
-  setQuantity: (key: string, quantity: number) => CartActionResult;
-  changeQuantity: (key: string, delta: number) => CartActionResult;
-  setUnitPrice: (key: string, price: number, minimumPrice?: number) => CartActionResult;
+  lastSale: any;
+  activeOrders: any[];
+
+  addProduct: (product: Product, variant?: ProductVariant) => { ok: boolean; message?: string };
+  addDealItem: (item: CartItemExt) => void;
+  setQuantity: (key: string, quantity: number) => { ok: boolean; message?: string };
+  changeQuantity: (key: string, delta: number) => { ok: boolean; message?: string };
+  setUnitPrice: (key: string, price: number) => { ok: boolean; message?: string };
   setItemDiscount: (key: string, discount: number) => void;
+  setItemSendToKitchen: (key: string, value: boolean) => void;
   removeItem: (key: string) => void;
   clearCart: () => void;
-  setCustomer: (customer: Customer | null) => void;
-  setOrderDiscount: (amount: number) => void;
+  setCustomer: (customer: Customer | MinimalCustomer | null) => void;
   setNote: (note: string) => void;
   setOrderType: (type: OrderType) => void;
-  activeTable: { id: string; name: string } | null;
   setActiveTable: (table: { id: string; name: string } | null) => void;
-  sendToKitchen: (existingOrderId?: string) => Promise<CartActionResult>;
-  resumeOrder: (id: string) => void;
-  refreshActiveOrders: () => Promise<void>;
-  completeSale: (params: { payments: PaymentPart[]; cashierId: string; cashierName: string; }) => Promise<Sale>;
+  setOrderDiscount: (amount: number) => void;
+  sendToKitchen: (orderId?: string) => Promise<SendResult>;
+  completeSale: (payload: {
+    payments: PaymentPart[];
+    cashierId: string;
+    cashierName: string;
+  }) => Promise<void>;
+  resumeOrder: (id: string) => Promise<void>;
+  resumeOrders: (ids: string[]) => Promise<void>;
   startNewSale: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
-function newKey(): string { return 'pos-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8); }
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { addNotification } = useNotifications();
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [orderDiscount, setOrderDiscountState] = useState(0);
+function calcLineTax(item: CartItemExt): number {
+  const net = Math.max(
+    0,
+    Number(item.unitPrice || 0) * Number(item.quantity || 0) - Number(item.discount || 0)
+  );
+  if (!item.taxRate) return 0;
+  return Math.round((net * Number(item.taxRate)) / 100);
+}
+
+function toUiOrderType(value: any): OrderType {
+  const s = String(value || '').toLowerCase();
+  if (s === 'delivery') return 'delivery';
+  if (s === 'take_away' || s === 'takeaway') return 'take_away';
+  return 'dine_in';
+}
+
+function toBackendOrderType(type: OrderType): 'dine_in' | 'takeaway' | 'delivery' {
+  return type === 'take_away' ? 'takeaway' : type;
+}
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<CartItemExt[]>([]);
+  const [customerState, setCustomerState] = useState<Customer | null>(null);
   const [note, setNote] = useState('');
-  const [orderType, setOrderTypeState] = useState<OrderType>('dine_in');
+  const [orderType, setOrderType] = useState<OrderType>('dine_in');
   const [activeTable, setActiveTable] = useState<{ id: string; name: string } | null>(null);
-  const [activeOrders, setActiveOrders] = useState<OrderItemDB[]>([]);
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [orderDiscount, setOrderDiscount] = useState(0);
+  const [editingOrderIds, setEditingOrderIds] = useState<string[]>([]);
   const [completing, setCompleting] = useState(false);
-  const [lastSale, setLastSale] = useState<Sale | null>(null);
-  const idempotencyKey = useRef(newKey());
+  const [lastSale, setLastSale] = useState<any>(null);
+  const [activeOrders] = useState<any[]>([]);
 
-  const refreshActiveOrders = useCallback(async () => {
-    try {
-      const res = await salesService.listOrders();
-      setActiveOrders(res.filter((o: any) => !['completed', 'cancelled', 'served'].includes(o.status)));
-    } catch (err) { console.error(err); }
+  const editingOrderId = editingOrderIds[0] ?? null;
+
+  const resetMeta = useCallback(() => {
+    setCustomerState(null);
+    setActiveTable(null);
+    setNote('');
+    setOrderDiscount(0);
+    setEditingOrderIds([]);
+    setOrderType('dine_in');
   }, []);
 
-  useEffect(() => { void refreshActiveOrders(); }, [refreshActiveOrders]);
+  const setCustomer = useCallback(
+    (input: Customer | MinimalCustomer | null) => {
+      if (!input) {
+        setCustomerState(null);
+        return;
+      }
+      setCustomerState(input as Customer);
+    },
+    []
+  );
 
-  const totals = useMemo(() => computeCart({
-    lines: items.map((item) => ({
-      unitPrice: item.unitPrice, quantity: item.quantity, discount: item.discount,
-      taxRate: item.taxRate, taxInclusive: item.taxInclusive,
-    })),
-    orderDiscount,
-  }), [items, orderDiscount]);
+  const totals = useMemo<CartTotals>(() => {
+    const quantity = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+    const subtotal = items.reduce(
+      (s, i) => s + Number(i.unitPrice || 0) * Number(i.quantity || 0),
+      0
+    );
+    const lineDiscount = items.reduce((s, i) => s + Number(i.discount || 0), 0);
+    const cappedOrderDiscount = Math.min(
+      Math.max(0, orderDiscount),
+      Math.max(0, subtotal - lineDiscount)
+    );
+    const tax = items.reduce((s, i) => s + calcLineTax(i), 0);
+    const total = Math.max(0, subtotal - lineDiscount - cappedOrderDiscount + tax);
+    return {
+      quantity,
+      itemCount: quantity,
+      subtotal,
+      lineDiscount,
+      orderDiscount: cappedOrderDiscount,
+      discount: lineDiscount + cappedOrderDiscount,
+      tax,
+      total,
+    };
+  }, [items, orderDiscount]);
 
-  const addProduct = useCallback((product: Product, variant?: ProductVariant, quantity = 1): CartActionResult => {
-    if (product.status !== 'active') return { ok: false, message: product.name + ' is inactive.' };
-    const key = cartKey(product, variant);
-    setItems((current) => {
-      const existing = current.find((item) => item.key === key);
-      if (!existing) return [{ ...toCartItem(product, variant), quantity }, ...current];
-      return current.map((item) => item.key === key ? { ...item, quantity: item.quantity + quantity } : item);
+  const addProduct = useCallback((product: Product, variant?: ProductVariant) => {
+    const rawPrice = variant
+      ? Number(
+          (variant as any).price ??
+            (product as any).salePrice ??
+            (product as any).sale_price ??
+            (product as any).price ??
+            0
+        )
+      : Number(
+          (product as any).salePrice ??
+            (product as any).sale_price ??
+            (product as any).price ??
+            0
+        );
+    const taxRate = Number((product as any).taxRate ?? (product as any).tax_rate ?? 0);
+    const sku = variant?.sku || product.sku;
+    const name =
+      variant && (variant as any).label
+        ? `${product.name} — ${(variant as any).label}`
+        : product.name;
+    const stock = variant
+      ? Number((variant as any).stock ?? 0)
+      : Number((product as any).stock ?? 0);
+
+    if (!(product as any).isOngoing && stock <= 0) {
+      return { ok: false, message: `${name} is out of stock.` };
+    }
+
+    const station = (product as any).station;
+    const defaultKitchen = station ? station === 'kitchen' : true;
+
+    const key = variant
+      ? `${product.id}::${variant.id || variant.sku || 'v'}`
+      : String(product.id);
+
+    let added = false;
+    setItems((prev) => {
+      const existing = prev.find(
+        (i) =>
+          i.key === key ||
+          (i.productId === product.id && i.sku === sku && !i.dealId && !i.backendId)
+      );
+      if (existing) {
+        if (!(product as any).isOngoing && stock > 0 && existing.quantity + 1 > stock) {
+          return prev;
+        }
+        added = true;
+        return prev.map((i) =>
+          i.key === existing.key ? { ...i, quantity: i.quantity + 1 } : i
+        );
+      }
+      added = true;
+      const newItem: CartItemExt = {
+        key,
+        productId: product.id,
+        name,
+        sku,
+        unit: (product as any).unit || 'Piece',
+        unitPrice: rawPrice,
+        originalPrice: rawPrice,
+        quantity: 1,
+        discount: 0,
+        taxRate,
+        taxInclusive: false,
+        availableStock: stock || 9999,
+        imageUrl: (product as any).imageUrl || (product as any).image_url || '',
+        sendToKitchen: defaultKitchen,
+      };
+      return [...prev, newItem];
     });
-    return { ok: true };
+    return added ? { ok: true } : { ok: false, message: 'Stock limit reached.' };
   }, []);
 
-  const addDealItem = useCallback((dealCartItem: CartItem) => {
-    setItems((current) => [dealCartItem, ...current]);
+  const addDealItem = useCallback((item: CartItemExt) => {
+    setItems((prev) => {
+      const existing = prev.find(
+        (i) => i.dealId && i.dealId === item.dealId && i.sku === item.sku && !i.backendId
+      );
+      if (existing) {
+        return prev.map((i) =>
+          i.key === existing.key ? { ...i, quantity: i.quantity + 1 } : i
+        );
+      }
+      const nextItem: CartItemExt = {
+        ...item,
+        sendToKitchen: item.sendToKitchen !== false,
+      };
+      return [...prev, nextItem];
+    });
   }, []);
 
-  const setQuantity = useCallback((key: string, quantity: number): CartActionResult => {
-    if (!Number.isFinite(quantity) || quantity < 1) return { ok: false, message: 'Quantity must be at least 1.' };
-    setItems((current) => current.map((item) => item.key === key ? { ...item, quantity } : item));
-    return { ok: true };
-  }, []);
+  const setQuantity = useCallback(
+    (key: string, quantity: number) => {
+      const qty = Math.max(0, Math.floor(Number(quantity) || 0));
+      setItems((prev) => {
+        const next =
+          qty <= 0
+            ? prev.filter((i) => i.key !== key)
+            : prev.map((i) => (i.key === key ? { ...i, quantity: qty } : i));
+        if (next.length === 0) {
+          resetMeta();
+        }
+        return next;
+      });
+      return { ok: true };
+    },
+    [resetMeta]
+  );
 
-  const changeQuantity = useCallback((key: string, delta: number): CartActionResult => {
-    const item = items.find((i) => i.key === key);
-    if (!item) return { ok: false };
-    return setQuantity(key, item.quantity + delta);
-  }, [items, setQuantity]);
+  const changeQuantity = useCallback(
+    (key: string, delta: number) => {
+      setItems((prev) => {
+        const next = prev
+          .map((i) => (i.key === key ? { ...i, quantity: i.quantity + delta } : i))
+          .filter((i) => i.quantity > 0);
+        if (next.length === 0) {
+          resetMeta();
+        }
+        return next;
+      });
+      return { ok: true };
+    },
+    [resetMeta]
+  );
 
-  const setUnitPrice = useCallback((key: string, price: number, minimumPrice?: number): CartActionResult => {
-    if (!Number.isFinite(price) || price <= 0) return { ok: false, message: 'Price must be > 0.' };
-    if (minimumPrice !== undefined && price < minimumPrice) return { ok: false, message: 'Price cannot go below ' + minimumPrice + '.' };
-    setItems((current) => current.map((item) => item.key === key ? { ...item, unitPrice: round2(price) } : item));
+  const setUnitPrice = useCallback((key: string, price: number) => {
+    const val = Math.max(0, Number(price) || 0);
+    setItems((prev) => prev.map((i) => (i.key === key ? { ...i, unitPrice: val } : i)));
     return { ok: true };
   }, []);
 
   const setItemDiscount = useCallback((key: string, discount: number) => {
-    setItems((current) => current.map((item) => {
-      if (item.key !== key) return item;
-      const max = round2(item.unitPrice * item.quantity);
-      return { ...item, discount: round2(Math.min(Math.max(discount, 0), max)) };
-    }));
+    const val = Math.max(0, Number(discount) || 0);
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.key !== key) return i;
+        const maxDiscount = Number(i.unitPrice || 0) * Number(i.quantity || 0);
+        return { ...i, discount: Math.min(val, maxDiscount) };
+      })
+    );
   }, []);
 
-  const removeItem = useCallback((key: string) => {
-    setItems((current) => current.filter((item) => item.key !== key));
+  const setItemSendToKitchen = useCallback((key: string, value: boolean) => {
+    setItems((prev) =>
+      prev.map((i) => (i.key === key && !i.backendId ? { ...i, sendToKitchen: value } : i))
+    );
   }, []);
 
-  const resetCart = useCallback(() => {
-    setItems([]); setCustomer(null); setOrderDiscountState(0); setNote(''); setOrderTypeState('dine_in'); setActiveTable(null); setEditingOrderId(null);
-    idempotencyKey.current = newKey();
-  }, []);
+  const removeItem = useCallback(
+    (key: string) => {
+      setItems((prev) => {
+        const next = prev.filter((i) => i.key !== key);
+        if (next.length === 0) {
+          resetMeta();
+        }
+        return next;
+      });
+    },
+    [resetMeta]
+  );
 
   const clearCart = useCallback(() => {
-    setItems([]); setOrderDiscountState(0); setNote(''); setOrderTypeState('dine_in'); setActiveTable(null); setEditingOrderId(null);
-  }, []);
+    setItems([]);
+    resetMeta();
+  }, [resetMeta]);
 
-  const setOrderDiscount = useCallback((amount: number) => {
-    setOrderDiscountState(Number.isFinite(amount) && amount > 0 ? round2(amount) : 0);
-  }, []);
+  const startNewSale = useCallback(() => {
+    setItems([]);
+    resetMeta();
+    setLastSale(null);
+  }, [resetMeta]);
 
-  const setOrderType = useCallback((type: OrderType) => setOrderTypeState(type), []);
+  const resumeOrders = useCallback(async (ids: string[]) => {
+    const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+    if (!uniqueIds.length) return;
 
-  const sendToKitchen = useCallback(async (existingOrderId?: string): Promise<CartActionResult> => {
-    if (!items.length) return { ok: false, message: 'Nothing to send.' };
-    const payload = {
-      items: items.map((item) => ({
-        productId: item.dealId ? null : item.productId,
-        dealId: item.dealId || null,
-        name: item.name,
-        sku: item.sku,
-        unitPrice: item.unitPrice,
-        quantity: item.quantity,
-        discount: item.discount,
-        taxRate: item.taxRate,
-        taxAmount: 0,
-        total: item.unitPrice * item.quantity,
-        modifiers: [],
-        note: '',
-      })),
-      discount: orderDiscount,
-      note,
-      customerId: customer?.id === 'walk-in' ? null : customer?.id ?? null,
-      customerName: customer?.name ?? 'Walk-in Customer',
-      customerPhone: customer?.phone ?? '',
-      orderType,
-      tableId: activeTable?.id,
-      tableName: activeTable?.name,
-      subtotal: totals.subtotal,
-      tax: totals.tax,
-      total: totals.total,
-      status: 'new',
-    };
-    try {
-      let res;
-      if (existingOrderId) res = await salesService.updateOrder(existingOrderId, payload);
-      else res = await salesService.createOrder(payload);
-      await refreshActiveOrders();
-      resetCart();
-      return { ok: true, message: existingOrderId ? 'Order updated.' : 'Order sent to kitchen.', order: res };
-    } catch (err: any) {
-      return { ok: false, message: err?.response?.data?.detail || err.message || 'Failed to send to kitchen.' };
+    const fetched = await Promise.all(uniqueIds.map((oid) => salesService.getOrder(oid)));
+    const orders = fetched.filter(Boolean);
+
+    const mapped: CartItemExt[] = [];
+    for (const order of orders) {
+      const rawItems: any[] = order?.items || [];
+      rawItems
+        .filter((it) => !it.isRemoved && !it.isComponent)
+        .forEach((it, idx) => {
+          const isDeal = Boolean(it.dealId);
+          const unitPrice = Number(it.unitPrice ?? 0);
+          const dealComponents = Array.isArray(it.dealComponents)
+            ? it.dealComponents.map((c: any) => ({
+                productId: c.productId,
+                productName: c.name || c.productName,
+                quantity: c.quantity,
+                variantSku: c.sku || c.variantSku,
+                variantLabel: c.variantLabel || '',
+              }))
+            : undefined;
+
+          mapped.push({
+            key: it.id || `resumed-${order.id}-${idx}`,
+            backendId: it.id,
+            sourceOrderId: order.id,
+            productId: it.productId ?? null,
+            name: it.name,
+            sku: it.sku || '',
+            unit: isDeal ? 'deal' : 'Piece',
+            unitPrice,
+            originalPrice: unitPrice,
+            quantity: Number(it.quantity ?? 1),
+            discount: Number(it.discount ?? 0),
+            taxRate: Number(it.taxRate ?? 0),
+            taxInclusive: false,
+            availableStock: 9999,
+            imageUrl: '',
+            dealId: it.dealId ?? null,
+            dealName: isDeal ? it.name : undefined,
+            dealComponents,
+            note: it.note || '',
+            sendToKitchen: it.sendToKitchen !== false,
+          });
+        });
     }
-  }, [items, orderDiscount, note, customer, orderType, activeTable, totals, refreshActiveOrders, resetCart]);
 
-  const resumeOrder = useCallback((id: string) => {
-    const order = activeOrders.find((o) => o.id === id);
-    if (!order) return;
-    const cartItems: CartItem[] = order.items.filter((i: any) => !i.isComponent && !i.isRemoved).map((dbItem: any) => ({
-      key: newKey(),
-      productId: dbItem.productId,
-      name: dbItem.name,
-      sku: dbItem.sku,
-      unitPrice: dbItem.unitPrice,
-      originalPrice: dbItem.unitPrice,
-      quantity: dbItem.quantity,
-      discount: dbItem.discount,
-      taxRate: Number(dbItem.taxRate),
-      taxInclusive: false,
-      unit: 'Piece',
-      imageUrl: '',
-      availableStock: 0,
-      dealId: dbItem.dealId || undefined,
-      dealName: dbItem.dealId ? dbItem.name.replace('[DEAL] ', '') : undefined,
-      dealComponents: dbItem.dealId ? (dbItem.dealComponents ?? []).map((component: any) => ({
-        productId: component.productId, productName: component.name, quantity: component.quantity,
-        variantSku: component.sku, variantLabel: component.variantLabel || '',
-      })) : undefined,
+    const lineDiscountTotal = mapped.reduce((s, i) => s + Number(i.discount || 0), 0);
+    const totalOrderDiscounts = orders.reduce((s, o) => s + Number(o?.discount || 0), 0);
+    const orderLevelDiscount = Math.max(0, totalOrderDiscounts - lineDiscountTotal);
+
+    const primary = orders[0];
+
+    setItems(mapped);
+    setEditingOrderIds(orders.map((o) => o.id));
+    setOrderType(toUiOrderType(primary?.orderType));
+    setNote(primary?.note || '');
+    setOrderDiscount(orderLevelDiscount);
+
+    if (primary?.tableId || primary?.tableName) {
+      setActiveTable({
+        id: primary.tableId || primary.table_id || '',
+        name: primary.tableName || primary.table_name || '',
+      });
+    } else {
+      setActiveTable(null);
+    }
+
+    if (primary?.customerId || primary?.customerName) {
+      setCustomerState({
+        id: primary.customerId || 'walk-in',
+        name: primary.customerName || 'Walk-in',
+        phone: primary.customerPhone || '',
+      } as unknown as Customer);
+    }
+  }, []);
+
+  const resumeOrder = useCallback(
+    async (id: string) => {
+      await resumeOrders([id]);
+    },
+    [resumeOrders]
+  );
+
+  const buildOrderPayload = useCallback(() => {
+    const itemsPayload = items.map((it) => ({
+      ...(it.backendId ? { id: it.backendId } : {}),
+      ...(it.productId ? { productId: it.productId } : {}),
+      ...(it.dealId ? { dealId: it.dealId } : {}),
+      name: it.name,
+      sku: it.sku,
+      quantity: it.quantity,
+      unitPrice: it.unitPrice,
+      discount: it.discount || 0,
+      note: it.note || '',
+      sendToKitchen: it.sendToKitchen !== false,
     }));
-    setItems(cartItems);
-    setOrderDiscountState(order.discount);
-    setNote(order.note);
-    setCustomer(order.customerId ? ({ id: order.customerId, name: order.customerName, phone: order.customerPhone } as Customer) : null);
-    setOrderTypeState(order.orderType);
-    setActiveTable(order.tableId ? { id: order.tableId, name: order.tableName || 'Table' } : null);
-    setEditingOrderId(order.id);
-    idempotencyKey.current = newKey();
-  }, [activeOrders]);
 
-  const completeSale = useCallback(async (params: { payments: PaymentPart[]; cashierId: string; cashierName: string; }) => {
-    if (completing) throw new Error('Order is already being completed.');
-    if (!params.cashierId) throw new Error('Authenticated cashier required.');
-    setCompleting(true);
-    try {
-      const lines: SaleLine[] = items.map((item) => {
-        const gross = round2(item.unitPrice * item.quantity);
-        const net = round2(gross - item.discount);
-        const taxAmount = item.taxInclusive ? round2(net - net / (1 + item.taxRate / 100)) : round2(net * item.taxRate / 100);
-        return {
-          productId: item.dealId ? null : item.productId, dealId: item.dealId ?? null, name: item.name, sku: item.sku,
-          unitPrice: item.unitPrice, quantity: item.quantity, discount: item.discount,
-          taxRate: item.taxRate, taxAmount, total: item.taxInclusive ? net : round2(net + taxAmount),
-        };
-      });
-      const sale = await salesService.createSale({
-        idempotencyKey: idempotencyKey.current,
-          customerId: customer?.id === 'walk-in' ? null : customer?.id ?? null,
-        customerName: customer?.name ?? 'Walk-in Customer',
-        customerPhone: customer?.phone ?? '',
-        cashierId: params.cashierId,
-        cashierName: params.cashierName,
-        lines,
-        subtotal: totals.subtotal,
-        discount: totals.discount,
-        tax: totals.tax,
-        total: totals.total,
-        payments: params.payments,
-        note,
-        orderType,
-        orderId: editingOrderId ?? null,
-      });
-      if (editingOrderId) {
-        await salesService.updateOrder(editingOrderId, { status: 'completed' });
-        await refreshActiveOrders();
+    return {
+      items: itemsPayload,
+      customerId:
+        customerState && customerState.id !== 'walk-in' ? customerState.id : undefined,
+      customerName: customerState?.name || '',
+      customerPhone: customerState?.phone || '',
+      orderType: toBackendOrderType(orderType),
+      tableId: orderType === 'dine_in' ? activeTable?.id : undefined,
+      tableName: orderType === 'dine_in' ? activeTable?.name : '',
+      discount: orderDiscount || 0,
+      note: note || '',
+    };
+  }, [items, customerState, orderType, activeTable, orderDiscount, note]);
+
+  const sendToKitchen = useCallback(
+    async (orderId?: string): Promise<SendResult> => {
+      if (!items.length) return { ok: false, message: 'Cart is empty.' };
+      try {
+        const targetId = orderId || editingOrderId || undefined;
+
+        if (!targetId && editingOrderIds.length > 1) {
+          const newItems = items.filter((it) => !it.backendId);
+          if (!newItems.length) {
+            return { ok: false, message: 'No new items added.' };
+          }
+          const payload = buildOrderPayload();
+          const filteredPayload = {
+            ...payload,
+            items: payload.items.filter((it) => !it.id),
+          };
+          const res = await salesService.createOrder(filteredPayload);
+          return { ok: true, order: res };
+        }
+
+        const payload = buildOrderPayload();
+        const res = targetId
+          ? await salesService.updateOrder(targetId, payload)
+          : await salesService.createOrder(payload);
+
+        setItems([]);
+        resetMeta();
+        return { ok: true, order: res };
+      } catch (err: any) {
+        return { ok: false, message: err?.message || 'Failed to send order to kitchen.' };
       }
-      addNotification('sale', 'Sale Completed: ' + sale.invoiceNo, 'Amount: Rs. ' + (sale.total / 100).toLocaleString() + ' - Customer: ' + sale.customerName);
-      setLastSale(sale);
-      return sale;
-    } finally { setCompleting(false); }
-  }, [completing, items, customer, totals, note, orderType, addNotification, editingOrderId, refreshActiveOrders]);
+    },
+    [items, buildOrderPayload, editingOrderId, editingOrderIds.length, resetMeta]
+  );
 
-  const startNewSale = useCallback(() => { resetCart(); setLastSale(null); }, [resetCart]);
+  const completeSale = useCallback(
+    async ({
+      payments,
+      cashierId,
+      cashierName,
+    }: {
+      payments: PaymentPart[];
+      cashierId: string;
+      cashierName: string;
+    }) => {
+      if (!items.length) return;
+      setCompleting(true);
+      try {
+        const linesPayload = items.map((it) => ({
+          ...(it.productId ? { productId: it.productId } : {}),
+          ...(it.dealId ? { dealId: it.dealId } : {}),
+          name: it.name,
+          sku: it.sku,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          discount: it.discount || 0,
+          taxRate: it.taxRate || 0,
+        }));
 
-  const value = useMemo<CartContextValue>(() => ({
-    items, customer, orderDiscount, note, orderType, activeTable, totals, activeOrders, editingOrderId, completing, lastSale,
-    addProduct, addDealItem, setQuantity, changeQuantity, setUnitPrice, setItemDiscount, removeItem,
-    clearCart, setCustomer, setOrderDiscount, setNote, setOrderType, setActiveTable,
-    sendToKitchen, resumeOrder, refreshActiveOrders, completeSale, startNewSale,
-  }), [items, customer, orderDiscount, note, orderType, activeTable, totals, activeOrders, editingOrderId, completing, lastSale,
-      addProduct, addDealItem, setQuantity, changeQuantity, setUnitPrice, setItemDiscount, removeItem,
-      clearCart, setOrderDiscount, setOrderType, sendToKitchen, resumeOrder, refreshActiveOrders, completeSale, startNewSale]);
+        const paymentsPayload = payments.map((p: any) => ({
+          method: p.method,
+          amount: p.amount,
+          received: p.received ?? p.amount,
+          change: p.change ?? 0,
+        }));
+
+        const res = await http.post<any>('/sales', {
+          lines: linesPayload,
+          payments: paymentsPayload,
+          discount: orderDiscount || 0,
+          customerId:
+            customerState && customerState.id !== 'walk-in'
+              ? customerState.id
+              : undefined,
+          customerName: customerState?.name || 'Walk-in Customer',
+          customerPhone: customerState?.phone || '',
+          orderType: toBackendOrderType(orderType),
+          note: note || '',
+          orderId: editingOrderId || undefined,
+          orderIds: editingOrderIds.length ? editingOrderIds : undefined,
+          cashierId,
+          cashierName,
+        });
+
+        setLastSale(res);
+        setItems([]);
+        resetMeta();
+      } finally {
+        setCompleting(false);
+      }
+    },
+    [items, orderDiscount, customerState, orderType, note, editingOrderId, editingOrderIds, resetMeta]
+  );
+
+  const value = useMemo<CartContextValue>(
+    () => ({
+      items,
+      totals,
+      customer: customerState,
+      note,
+      orderType,
+      activeTable,
+      orderDiscount,
+      editingOrderId,
+      editingOrderIds,
+      completing,
+      lastSale,
+      activeOrders,
+      addProduct,
+      addDealItem,
+      setQuantity,
+      changeQuantity,
+      setUnitPrice,
+      setItemDiscount,
+      setItemSendToKitchen,
+      removeItem,
+      clearCart,
+      setCustomer,
+      setNote,
+      setOrderType,
+      setActiveTable,
+      setOrderDiscount,
+      sendToKitchen,
+      completeSale,
+      resumeOrder,
+      resumeOrders,
+      startNewSale,
+    }),
+    [
+      items,
+      totals,
+      customerState,
+      note,
+      orderType,
+      activeTable,
+      orderDiscount,
+      editingOrderId,
+      editingOrderIds,
+      completing,
+      lastSale,
+      activeOrders,
+      addProduct,
+      addDealItem,
+      setQuantity,
+      changeQuantity,
+      setUnitPrice,
+      setItemDiscount,
+      setItemSendToKitchen,
+      removeItem,
+      clearCart,
+      setCustomer,
+      sendToKitchen,
+      completeSale,
+      resumeOrder,
+      resumeOrders,
+      startNewSale,
+    ]
+  );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart(): CartContextValue {
-  const context = useContext(CartContext);
-  if (!context) throw new Error('useCart must be used inside CartProvider');
-  return context;
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used inside <CartProvider>');
+  return ctx;
 }

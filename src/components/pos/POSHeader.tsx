@@ -1,91 +1,128 @@
+import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
-import Stack from '@mui/material/Stack';
+import InputAdornment from '@mui/material/InputAdornment';
+import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
-import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
-import LocalOfferIcon from '@mui/icons-material/LocalOffer';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { ProductSearch } from './ProductSearch';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 
 interface POSHeaderProps {
-  preparingCount: number;
-  dealsCount: number;
-  onOpenPreparing: () => void;
-  onOpenDeals: () => void;
-  onNewSale: () => void;
-  onOpenHelp: () => void;
-  activeCategoryName?: string;
-  onBack?: () => void;
+  activeCategoryName?: string | null;
+  onBack: () => void;
   term: string;
-  onTermChange: (val: string) => void;
-  onSearchSubmit: (val: string) => void;
-  searchRef: React.RefObject<HTMLInputElement>;
-  shortcutLabel: string;
+  onTermChange: (value: string) => void;
+  onSearchSubmit: (value: string) => void;
+  searchRef: React.RefObject<HTMLInputElement | null>;
+  shortcutLabel?: string;
+  dealsCount?: number;
+  onOpenDeals?: () => void;
+  onOpenHelp?: () => void;
 }
 
-export function POSHeader({ 
-  preparingCount, dealsCount, onOpenPreparing, onOpenDeals, onNewSale, onOpenHelp, 
-  activeCategoryName, onBack, term, onTermChange, onSearchSubmit, searchRef, shortcutLabel 
+export function POSHeader({
+  onBack,
+  term,
+  onTermChange,
+  onSearchSubmit,
+  searchRef,
+  shortcutLabel,
+  dealsCount = 0,
+  onOpenDeals,
+  onOpenHelp,
 }: POSHeaderProps) {
   const navigate = useNavigate();
 
-  const handleBack = () => {
-    if (activeCategoryName && onBack) {
-      onBack();
-    } else {
-      navigate('/dashboard');
-    }
-  };
-
   return (
-    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
-      <Button onClick={handleBack} startIcon={<ArrowBackIcon />} variant="outlined" color="inherit">Back</Button>
-
-      <Box sx={{ flex: 1, minWidth: 200, maxWidth: 600 }}>
-        <ProductSearch ref={searchRef} value={term} onChange={onTermChange} onSubmit={onSearchSubmit} shortcutLabel={shortcutLabel} />
-      </Box>
-
-      <Box sx={{ flex: 1 }} />
-
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.25,
+        px: 1.5,
+        py: 1.25,
+        borderBottom: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+        flexWrap: 'wrap',
+      }}
+    >
       <Button
-        onClick={onOpenDeals}
-        startIcon={<LocalOfferIcon fontSize="small" />}
+        variant="outlined"
         size="small"
-        color="secondary"
-        variant="outlined">
-        Deals
-        {dealsCount > 0 && <Chip size="small" color="secondary" label={dealsCount} sx={{ ml: 0.75, height: 18 }} />}
+        startIcon={<ArrowBackIcon />}
+        onClick={onBack}
+        sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+      >
+        Back
       </Button>
 
-      <Button
-        onClick={onOpenPreparing}
-        startIcon={<RestaurantMenuIcon fontSize="small" />}
+      <TextField
         size="small"
-        color="inherit"
-        variant="outlined">
-        Preparing
-        {preparingCount > 0 && <Chip size="small" color="primary" label={preparingCount} sx={{ ml: 0.75, height: 18 }} />}
-      </Button>
+        fullWidth
+        value={term}
+        inputRef={searchRef}
+        onChange={(e) => onTermChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (term.trim()) onSearchSubmit(term.trim());
+          }
+        }}
+        placeholder="Scan a barcode or search by name, SKU"
+        sx={{ flex: 1, minWidth: 220 }}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <QrCodeScannerIcon fontSize="small" />
+            </InputAdornment>
+          ),
+          endAdornment: shortcutLabel ? (
+            <InputAdornment position="end">
+              <Chip
+                size="small"
+                label={shortcutLabel}
+                sx={{ height: 22, fontSize: '0.6875rem' }}
+              />
+            </InputAdornment>
+          ) : undefined,
+        }}
+      />
 
-      <Button onClick={onNewSale} startIcon={<AddShoppingCartIcon fontSize="small" />} size="small" variant="contained">
-        New sale
-      </Button>
+      <Tooltip title="Deals">
+        <span>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<LocalOfferOutlinedIcon />}
+            onClick={onOpenDeals}
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+          >
+            Deals{dealsCount > 0 ? ` (${dealsCount})` : ''}
+          </Button>
+        </span>
+      </Tooltip>
 
-      <Tooltip title="Keyboard shortcuts (F1)">
-        <IconButton size="small" onClick={onOpenHelp} aria-label="Keyboard shortcuts">
+      <Tooltip title="Shortcuts help">
+        <IconButton size="small" onClick={onOpenHelp} aria-label="Help">
           <HelpOutlineIcon fontSize="small" />
         </IconButton>
       </Tooltip>
+
       <Tooltip title="POS settings">
-        <IconButton size="small" component={RouterLink} to="/settings/pos" aria-label="POS settings">
+        <IconButton
+          size="small"
+          onClick={() => navigate('/settings/pos')}
+          aria-label="Settings"
+        >
           <SettingsOutlinedIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-    </Stack>);
+    </Box>
+  );
 }

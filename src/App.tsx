@@ -29,11 +29,7 @@ const CategoriesPage = lazyPage(() => import('./pages/products/CategoriesPage'),
 const ProductsPage = lazyPage(() => import('./pages/products/ProductsPage'), 'ProductsPage');
 const ProductFormPage = lazyPage(() => import('./pages/products/ProductFormPage'), 'ProductFormPage');
 const ProductDetailPage = lazyPage(() => import('./pages/products/ProductDetailPage'), 'ProductDetailPage');
-const InventoryOverviewPage = lazyPage(() => import('./pages/inventory/InventoryOverviewPage'), 'InventoryOverviewPage');
-const StockMovementsPage = lazyPage(() => import('./pages/inventory/StockMovementsPage'), 'StockMovementsPage');
-const StockAdjustmentsPage = lazyPage(() => import('./pages/inventory/StockAdjustmentsPage'), 'StockAdjustmentsPage');
-const StockCountsPage = lazyPage(() => import('./pages/inventory/StockCountsPage'), 'StockCountsPage');
-const BarcodeLabelsPage = lazyPage(() => import('./pages/inventory/BarcodeLabelsPage'), 'BarcodeLabelsPage');
+const InventoryPage = lazyPage(() => import('./pages/inventory/InventoryPage'), 'InventoryPage');
 const SalesPage = lazyPage(() => import('./pages/sales/SalesPage'), 'SalesPage');
 const InvoiceDetailPage = lazyPage(() => import('./pages/sales/InvoiceDetailPage'), 'InvoiceDetailPage');
 const NewReturnPage = lazyPage(() => import('./pages/sales/NewReturnPage'), 'NewReturnPage');
@@ -71,6 +67,7 @@ const PrinterSettingsPage = lazyPage(() => import('./pages/settings/PrinterSetti
 const BackupSettingsPage = lazyPage(() => import('./pages/settings/BackupSettingsPage'), 'BackupSettingsPage');
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'), 'NotFoundPage');
 const ReservationsPage = lazyPage(() => import('./pages/reservations/ReservationsPage'), 'ReservationsPage');
+const DineInManagementPage = lazyPage(() => import('./pages/dinein/DineInManagementPage'), 'DineInManagementPage');
 
 function PageFallback() {
   return (
@@ -109,11 +106,9 @@ export function App() {
                 <Route path="/products/:id" element={<RequirePermission module="products"><ProductDetailPage /></RequirePermission>} />
                 <Route path="/products/:id/edit" element={<RequirePermission module="products" action="edit"><ProductFormPage /></RequirePermission>} />
 
-                <Route path="/inventory" element={<RequirePermission module="inventory"><InventoryOverviewPage /></RequirePermission>} />
-                <Route path="/inventory/movements" element={<RequirePermission module="inventory"><StockMovementsPage /></RequirePermission>} />
-                <Route path="/inventory/adjustments" element={<RequirePermission module="inventory" action="edit"><StockAdjustmentsPage /></RequirePermission>} />
-                <Route path="/inventory/counts" element={<RequirePermission module="inventory"><StockCountsPage /></RequirePermission>} />
-                <Route path="/inventory/barcodes" element={<RequirePermission module="inventory"><BarcodeLabelsPage /></RequirePermission>} />
+                <Route path="/inventory" element={<RequirePermission module="inventory"><InventoryPage /></RequirePermission>} />
+                <Route path="/inventory/movements" element={<Navigate to="/inventory?tab=movements" replace />} />
+                <Route path="/inventory/adjustments" element={<Navigate to="/inventory?tab=adjustments" replace />} />
 
                 <Route path="/sales" element={<RequirePermission module="sales"><SalesPage /></RequirePermission>} />
                 <Route path="/sales/returns" element={<Navigate to="/sales?tab=returns" replace />} />
@@ -163,6 +158,7 @@ export function App() {
                 <Route path="/settings/backup" element={<RequirePermission module="settings" action="edit"><BackupSettingsPage /></RequirePermission>} />
 
                 <Route path="/reservations" element={<RequirePermission module="pos"><ReservationsPage /></RequirePermission>} />
+                <Route path="/dine-in" element={<RequirePermission module="pos"><DineInManagementPage /></RequirePermission>}/>
 
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

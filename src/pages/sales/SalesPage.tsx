@@ -1,34 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  InputAdornment,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tabs,
-  TextField,
-  Typography,
-} from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import InputAdornment from '@mui/material/InputAdornment';
+import MenuItem from '@mui/material/MenuItem';
+import Paper from '@mui/material/Paper';
+import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import SearchIcon from '@mui/icons-material/Search';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AssignmentReturnIcon from '@mui/icons-material/AssignmentReturn';
@@ -37,6 +35,7 @@ import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { http } from '../../services/real/http';
 import { ApiError, NetworkError } from '../../services/transport';
+import { formatMoney } from '../../utils/currency';
 
 interface SaleLine {
   id?: string;
@@ -169,7 +168,6 @@ export function SalesPage() {
       const list = Array.isArray(data) ? data : data.rows ?? [];
       setReturns(list);
     } catch {
-      // Returns endpoint may not return data yet; keep empty instead of blocking page.
       setReturns([]);
     } finally {
       setLoadingReturns(false);
@@ -239,8 +237,6 @@ export function SalesPage() {
     }
   };
 
-  const money = (n: number) => `Rs. ${Number(n || 0).toLocaleString()}`;
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} spacing={1.5}>
@@ -265,7 +261,6 @@ export function SalesPage() {
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      {/* Summary cards */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
         <Card variant="outlined">
           <CardContent>
@@ -276,19 +271,19 @@ export function SalesPage() {
         <Card variant="outlined">
           <CardContent>
             <Typography variant="caption" color="text.secondary">Sales Total</Typography>
-            <Typography variant="h5" fontWeight={700}>{money(totals.totalSales)}</Typography>
+            <Typography variant="h5" fontWeight={700}>{formatMoney(totals.totalSales)}</Typography>
           </CardContent>
         </Card>
         <Card variant="outlined">
           <CardContent>
             <Typography variant="caption" color="text.secondary">Outstanding Due</Typography>
-            <Typography variant="h5" fontWeight={700} color="warning.main">{money(totals.totalDue)}</Typography>
+            <Typography variant="h5" fontWeight={700} color="warning.main">{formatMoney(totals.totalDue)}</Typography>
           </CardContent>
         </Card>
         <Card variant="outlined">
           <CardContent>
             <Typography variant="caption" color="text.secondary">Returns ({totals.returnCount})</Typography>
-            <Typography variant="h5" fontWeight={700} color="error.main">{money(totals.returnValue)}</Typography>
+            <Typography variant="h5" fontWeight={700} color="error.main">{formatMoney(totals.returnValue)}</Typography>
           </CardContent>
         </Card>
       </Box>
@@ -371,8 +366,8 @@ export function SalesPage() {
                       </TableCell>
                       <TableCell>{(s.order_type ?? s.orderType ?? 'dine_in').replace('_', ' ')}</TableCell>
                       <TableCell>{s.cashier_name ?? s.cashierName ?? '—'}</TableCell>
-                      <TableCell align="right">{money(s.total)}</TableCell>
-                      <TableCell align="right">{money(s.due)}</TableCell>
+                      <TableCell align="right">{formatMoney(s.total)}</TableCell>
+                      <TableCell align="right">{formatMoney(s.due)}</TableCell>
                       <TableCell>
                         <Chip size="small" label={s.status} color={statusColor(s.status)} sx={{ textTransform: 'capitalize' }} />
                       </TableCell>
@@ -418,7 +413,7 @@ export function SalesPage() {
                     <TableCell>{r.customer_name ?? r.customerName ?? '—'}</TableCell>
                     <TableCell>{r.sale_invoice ?? r.saleInvoice ?? '—'}</TableCell>
                     <TableCell>{r.reason ?? '—'}</TableCell>
-                    <TableCell align="right">{money(r.refund_amount ?? r.refundAmount ?? r.total ?? 0)}</TableCell>
+                    <TableCell align="right">{formatMoney(r.refund_amount ?? r.refundAmount ?? r.total ?? 0)}</TableCell>
                     <TableCell><Chip size="small" label={r.status ?? 'completed'} color={statusColor(r.status ?? 'completed')} /></TableCell>
                   </TableRow>
                 ))}
@@ -428,7 +423,6 @@ export function SalesPage() {
         )}
       </Paper>
 
-      {/* Order detail dialog */}
       <Dialog open={!!selectedSale} onClose={() => setSelectedSale(null)} maxWidth="md" fullWidth>
         <DialogTitle>
           Order {selectedSale ? getInvoiceNo(selectedSale) : ''}
@@ -469,8 +463,8 @@ export function SalesPage() {
                       <TableRow key={l.id ?? i}>
                         <TableCell>{l.name}{l.sku ? ` (${l.sku})` : ''}</TableCell>
                         <TableCell align="right">{l.quantity}</TableCell>
-                        <TableCell align="right">{money(l.unit_price ?? l.unitPrice ?? 0)}</TableCell>
-                        <TableCell align="right">{money(l.total)}</TableCell>
+                        <TableCell align="right">{formatMoney(l.unit_price ?? l.unitPrice ?? 0)}</TableCell>
+                        <TableCell align="right">{formatMoney(l.total)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -478,10 +472,10 @@ export function SalesPage() {
               )}
 
               <Stack direction="row" spacing={2} justifyContent="flex-end">
-                <Typography variant="body2">Subtotal: {money(selectedSale.subtotal)}</Typography>
-                <Typography variant="body2">Discount: {money(selectedSale.discount)}</Typography>
-                <Typography variant="body2">Tax: {money(selectedSale.tax)}</Typography>
-                <Typography variant="body2" fontWeight={700}>Total: {money(selectedSale.total)}</Typography>
+                <Typography variant="body2">Subtotal: {formatMoney(selectedSale.subtotal)}</Typography>
+                <Typography variant="body2">Discount: {formatMoney(selectedSale.discount)}</Typography>
+                <Typography variant="body2">Tax: {formatMoney(selectedSale.tax)}</Typography>
+                <Typography variant="body2" fontWeight={700}>Total: {formatMoney(selectedSale.total)}</Typography>
               </Stack>
             </Stack>
           ) : null}

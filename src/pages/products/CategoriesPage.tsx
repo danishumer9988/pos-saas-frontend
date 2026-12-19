@@ -13,9 +13,13 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
+import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepartmentOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable, type DataTableColumn } from '../../components/tables/DataTable';
 import { catalogService } from '../../services/catalogService';
@@ -24,16 +28,24 @@ import { useToast } from '../../contexts/ToastContext';
 import { CATEGORY_COLORS } from '../../components/pos/CategoryGrid';
 import type { Category } from '../../types/domain';
 
+type Station = 'kitchen' | 'direct';
+
 export function CategoriesPage() {
   const toast = useToast();
   const [rows, setRows] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', units: '', display_order: '0', color: '' });
+  const [form, setForm] = useState({
+    name: '',
+    units: '',
+    display_order: '0',
+    color: '',
+    station: 'kitchen' as Station,
+  });
   const [overwriteOrder, setOverwriteOrder] = useState(false);
 
   const load = async () => {
@@ -59,13 +71,21 @@ export function CategoriesPage() {
         name: category.name,
         units: category.unit_options?.join(', ') || '',
         display_order: String(category.display_order || 0),
-        color: category.color || ''
+        color: category.color || '',
+        station: ((category as any).station as Station) || 'kitchen',
       });
       setOverwriteOrder(false);
     } else {
       setEditingId(null);
-      const nextOrder = rows.reduce((max, row) => Math.max(max, Number(row.display_order) || 0), -1) + 1;
-      setForm({ name: '', units: '', display_order: String(nextOrder), color: '' });
+      const nextOrder =
+        rows.reduce((max, row) => Math.max(max, Number(row.display_order) || 0), -1) + 1;
+      setForm({
+        name: '',
+        units: '',
+        display_order: String(nextOrder),
+        color: '',
+        station: 'kitchen',
+      });
       setOverwriteOrder(false);
     }
     setOpen(true);
@@ -78,15 +98,19 @@ export function CategoriesPage() {
     }
     setSaving(true);
     try {
-      const unit_options = form.units.split(',').map((u) => u.trim()).filter(Boolean);
-      const payload = { 
-        name: form.name, 
+      const unit_options = form.units
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean);
+      const payload = {
+        name: form.name,
         unit_options,
         display_order: Number(form.display_order) || 0,
         color: form.color,
-        overwrite_display_order: overwriteOrder
+        station: form.station,
+        overwrite_display_order: overwriteOrder,
       };
-      
+
       if (editingId) {
         await catalogService.updateCategory(editingId, payload);
         toast.success('Category updated', form.name);
@@ -94,7 +118,7 @@ export function CategoriesPage() {
         await catalogService.createCategory(payload);
         toast.success('Category added', form.name);
       }
-      
+
       setOpen(false);
       await load();
     } catch (err) {
@@ -136,6 +160,31 @@ export function CategoriesPage() {
       ),
     },
     {
+      id: 'station',
+      label: 'Station',
+      width: 140,
+      render: (r) => {
+        const station = ((r as any).station as Station) || 'kitchen';
+        return station === 'direct' ? (
+          <Chip
+            size="small"
+            color="info"
+            variant="outlined"
+            icon={<StorefrontOutlinedIcon fontSize="small" />}
+            label="Direct / Counter"
+          />
+        ) : (
+          <Chip
+            size="small"
+            color="warning"
+            variant="outlined"
+            icon={<LocalFireDepartmentOutlinedIcon fontSize="small" />}
+            label="Kitchen"
+          />
+        );
+      },
+    },
+    {
       id: 'units',
       label: 'Measurement Units',
       render: (r) =>
@@ -170,7 +219,7 @@ export function CategoriesPage() {
     <Box>
       <PageHeader
         title="Categories"
-        description="Organise products, define their measurement units and control category order."
+        description="Organise products, define their station and measurement units."
         crumbs={[{ label: 'Live POS' }, { label: 'Categories' }]}
         actions={
           <Button startIcon={<AddIcon />} variant="contained" onClick={() => handleOpen()}>
@@ -199,26 +248,59 @@ export function CategoriesPage() {
               label="Category name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Fertilizers"
+              placeholder="e.g. Cold Drinks / Pizza"
               required
               fullWidth
               autoFocus
             />
-            <TextField
-                label="Display Order"
-                type="number"
-                value={form.display_order}
-                onChange={(e) => setForm({ ...form, display_order: e.target.value })}
-                placeholder="e.g. 1"
-                helperText="Lower numbers appear first"
+
+            <Box>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                Order Station
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
                 fullWidth
-                inputProps={{ min: 0 }}
+                size="small"
+                value={form.station}
+                onChange={(_, val) => val && setForm({ ...form, station: val as Station })}
+              >
+                <ToggleButton value="kitchen">
+                  <LocalFireDepartmentOutlinedIcon fontSize="small" sx={{ mr: 1 }} />
+                  Kitchen
+                </ToggleButton>
+                <ToggleButton value="direct">
+                  <StorefrontOutlinedIcon fontSize="small" sx={{ mr: 1 }} />
+                  Direct / Counter
+                </ToggleButton>
+              </ToggleButtonGroup>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.75 }}>
+                Kitchen: goes to Kitchen Display &amp; kitchen ticket. Direct/Counter: no kitchen ticket; served directly and added to table bill.
+              </Typography>
+            </Box>
+
+            <TextField
+              label="Display Order"
+              type="number"
+              value={form.display_order}
+              onChange={(e) => setForm({ ...form, display_order: e.target.value })}
+              placeholder="e.g. 1"
+              helperText="Lower numbers appear first"
+              fullWidth
+              inputProps={{ min: 0 }}
+            />
+
+            {rows.length > 0 && (
+              <FormControlLabel
+                control={<Switch checked={overwriteOrder} onChange={(event) => setOverwriteOrder(event.target.checked)} />}
+                label="Insert at this position and shift the other categories down"
               />
-            {rows.length > 0 && <FormControlLabel
-              control={<Switch checked={overwriteOrder} onChange={(event) => setOverwriteOrder(event.target.checked)} />}
-              label="Insert at this position and shift the other categories down"
-            />}
-            {overwriteOrder && <Alert severity="info">The category currently at this position and the following categories will move down one place.</Alert>}
+            )}
+            {overwriteOrder && (
+              <Alert severity="info">
+                The category currently at this position and the following categories will move down one place.
+              </Alert>
+            )}
 
             <Box>
               <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
@@ -235,7 +317,7 @@ export function CategoriesPage() {
                       borderColor: form.color === c ? 'text.primary' : 'divider',
                       boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       transition: 'transform 0.1s',
-                      '&:hover': { transform: 'scale(1.1)' }
+                      '&:hover': { transform: 'scale(1.1)' },
                     }}
                   />
                 ))}

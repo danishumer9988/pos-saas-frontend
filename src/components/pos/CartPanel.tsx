@@ -25,8 +25,13 @@ import type { CartTotals } from '../../utils/cartMath';
 import type { CartItem } from '../../types/pos';
 import type { Customer } from '../../types/domain';
 
+type CartItemWithRouting = CartItem & {
+  backendId?: string;
+  sendToKitchen?: boolean;
+};
+
 interface CartPanelProps {
-  items: CartItem[];
+  items: CartItemWithRouting[];
   totals: CartTotals;
   customer: Customer | null;
   note: string;
@@ -36,6 +41,7 @@ interface CartPanelProps {
   onStep: (key: string, delta: number) => void;
   onPrice: (key: string, price: number) => void;
   onLineDiscount: (key: string, discount: number) => void;
+  onToggleSendToKitchen?: (key: string, value: boolean) => void;
   onRemove: (key: string) => void;
   onClear: () => void;
   onOpenCustomer: () => void;
@@ -49,21 +55,49 @@ interface CartPanelProps {
 }
 
 export function CartPanel({
-  items, totals, customer, note, orderType, allowPriceOverride,
-  onQuantity, onStep, onPrice, onLineDiscount, onRemove, onClear,
-  onOpenCustomer, onOpenDiscount, onSendToKitchen, onPay, onNoteChange, onOrderTypeChange,
-  onTableClick, tableName
+  items,
+  totals,
+  customer,
+  note,
+  orderType,
+  allowPriceOverride,
+  onQuantity,
+  onStep,
+  onPrice,
+  onLineDiscount,
+  onToggleSendToKitchen,
+  onRemove,
+  onClear,
+  onOpenCustomer,
+  onOpenDiscount,
+  onSendToKitchen,
+  onPay,
+  onNoteChange,
+  onOrderTypeChange,
+  onTableClick,
+  tableName,
 }: CartPanelProps) {
   const empty = items.length === 0;
 
   return (
     <Stack sx={{ height: '100%', maxHeight: '100%', bgcolor: 'background.paper', overflow: 'hidden' }}>
-      
       <Box sx={{ p: 1.5, pb: 1, borderBottom: 1, borderColor: 'divider' }}>
-        <ToggleButtonGroup exclusive fullWidth size="small" value={orderType} onChange={(_, val) => val && onOrderTypeChange(val)}>
-          <ToggleButton value="dine_in"><StorefrontIcon fontSize="small" sx={{ mr: 1 }} /> Dine In</ToggleButton>
-          <ToggleButton value="take_away"><ShoppingBagIcon fontSize="small" sx={{ mr: 1 }} /> Takeaway</ToggleButton>
-          <ToggleButton value="delivery"><DeliveryDiningIcon fontSize="small" sx={{ mr: 1 }} /> Delivery</ToggleButton>
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
+          value={orderType}
+          onChange={(_, val) => val && onOrderTypeChange(val)}
+        >
+          <ToggleButton value="dine_in">
+            <StorefrontIcon fontSize="small" sx={{ mr: 1 }} /> Dine In
+          </ToggleButton>
+          <ToggleButton value="take_away">
+            <ShoppingBagIcon fontSize="small" sx={{ mr: 1 }} /> Takeaway
+          </ToggleButton>
+          <ToggleButton value="delivery">
+            <DeliveryDiningIcon fontSize="small" sx={{ mr: 1 }} /> Delivery
+          </ToggleButton>
         </ToggleButtonGroup>
       </Box>
 
@@ -74,7 +108,7 @@ export function CartPanel({
             startIcon={<TableRestaurantIcon fontSize="small" />}
             size="small"
             variant="outlined"
-            color={tableName ? "primary" : "warning"}
+            color={tableName ? 'primary' : 'warning'}
             sx={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }}
           >
             <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -82,20 +116,20 @@ export function CartPanel({
             </Box>
           </Button>
         )}
-        
+
         <Button
           onClick={onOpenCustomer}
           startIcon={<PersonOutlineIcon fontSize="small" />}
           size="small"
           variant="outlined"
-          color={customer ? "primary" : "inherit"}
+          color={customer ? 'primary' : 'inherit'}
           sx={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }}
         >
           <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {customer ? customer.name : 'Attach Customer'}
           </Box>
         </Button>
-        
+
         <Tooltip title="Remove all items">
           <span>
             <IconButton size="small" onClick={onClear} disabled={empty}>
@@ -114,18 +148,40 @@ export function CartPanel({
       <Divider />
 
       <Box sx={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
-        {empty ?
-        <EmptyState icon={<ShoppingCartOutlinedIcon fontSize="small" />} title="Order is empty" description="Tap a product to add it." /> :
-        items.map((item) => (
-          <CartItemRow key={item.key} item={item} allowPriceOverride={allowPriceOverride} onQuantity={onQuantity} onStep={onStep} onPrice={onPrice} onDiscount={onLineDiscount} onRemove={onRemove} />
-        ))}
+        {empty ? (
+          <EmptyState
+            icon={<ShoppingCartOutlinedIcon fontSize="small" />}
+            title="Order is empty"
+            description="Tap a product to add it."
+          />
+        ) : (
+          items.map((item) => (
+            <CartItemRow
+              key={item.key}
+              item={item}
+              allowPriceOverride={allowPriceOverride}
+              onQuantity={onQuantity}
+              onStep={onStep}
+              onPrice={onPrice}
+              onDiscount={onLineDiscount}
+              onRemove={onRemove}
+              onToggleSendToKitchen={onToggleSendToKitchen}
+            />
+          ))
+        )}
       </Box>
 
       <Divider />
 
       {!empty && (
         <Box sx={{ px: 1.5, pt: 1.5 }}>
-          <TextField value={note} onChange={(event) => onNoteChange(event.target.value)} placeholder="Kitchen Note (e.g. No onions)" fullWidth size="small" />
+          <TextField
+            value={note}
+            onChange={(event) => onNoteChange(event.target.value)}
+            placeholder="Kitchen Note (e.g. No onions)"
+            fullWidth
+            size="small"
+          />
         </Box>
       )}
 
@@ -133,11 +189,25 @@ export function CartPanel({
 
       <Stack spacing={1} sx={{ p: 1.5 }}>
         <Stack direction="row" spacing={1}>
-          <Button onClick={onOpenDiscount} startIcon={<PercentIcon fontSize="small" />} variant="outlined" color="inherit" fullWidth disabled={empty}>
+          <Button
+            onClick={onOpenDiscount}
+            startIcon={<PercentIcon fontSize="small" />}
+            variant="outlined"
+            color="inherit"
+            fullWidth
+            disabled={empty}
+          >
             Discount
           </Button>
-          <Button onClick={onSendToKitchen} startIcon={<LocalFireDepartmentOutlinedIcon fontSize="small" />} variant="outlined" color="warning" fullWidth disabled={empty}>
-            Send to Kitchen
+          <Button
+            onClick={onSendToKitchen}
+            startIcon={<LocalFireDepartmentOutlinedIcon fontSize="small" />}
+            variant="outlined"
+            color="warning"
+            fullWidth
+            disabled={empty}
+          >
+            Place Order
           </Button>
         </Stack>
         <Button onClick={onPay} variant="contained" size="large" fullWidth disabled={empty}>

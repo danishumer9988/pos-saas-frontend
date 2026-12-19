@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -18,9 +19,8 @@ import { ProductGrid } from '../components/pos/ProductGrid';
 import { VariantPicker } from '../components/pos/VariantPicker';
 import { CartPanel } from '../components/pos/CartPanel';
 import { CustomerSelector } from '../components/pos/CustomerSelector';
-import { TablePicker } from '../components/pos/TablePicker';
+import { TablePicker, type TableSelection } from '../components/pos/TablePicker';
 import { DiscountDialog } from '../components/pos/DiscountDialog';
-import { PreparingOrdersDialog } from '../components/pos/PreparingOrdersDialog';
 import { DealsPopup } from '../components/pos/DealsPopup';
 import { PaymentDialog } from '../components/pos/PaymentDialog';
 import { SaleSuccessDialog } from '../components/pos/SaleSuccessDialog';
@@ -30,13 +30,14 @@ import { useAsync } from '../hooks/useAsync';
 import { useDebouncedValue } from '../hooks/useDebounce';
 import { useBarcodeScanner, useHotkeys } from '../hooks/useHotkeys';
 import { catalogService } from '../services/catalogService';
-import { tablesService, type Table } from '../services/tablesService';
+import { salesService } from '../services/salesService';
 import { toUserMessage } from '../services/errors';
 import { useCart } from '../contexts/CartContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { useAuth } from '../contexts/AuthContext';
 import { formatMoney } from '../utils/currency';
+import { printKitchenTicket, printOrderCounterReceipt } from '../utils/printService';
 import type { PaymentPart, Product, ProductVariant, Category } from '../types/domain';
 import type { CartItem } from '../types/pos';
 
@@ -48,6 +49,7 @@ export function POSPage() {
   const { user } = useAuth();
   const cart = useCart();
   const searchRef = useRef<HTMLInputElement>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [term, setTerm] = useState('');
   const debounced = useDebouncedValue(term, 150);
@@ -55,20 +57,27 @@ export function POSPage() {
   const [categoryColor, setCategoryColor] = useState<string>('#0f766e');
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
-  // Variant popover state
   const [variantProduct, setVariantProduct] = useState<Product | null>(null);
   const [variantAnchor, setVariantAnchor] = useState<HTMLElement | null>(null);
 
   const [customerOpen, setCustomerOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
-  const [preparingOpen, setPreparingOpen] = useState(false);
   const [dealsOpen, setDealsOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  const handledOrderRef = useRef<string | null>(null);
+  const pendingCheckoutRef = useRef(false);
+
+  const orderIdsParamRaw = searchParams.get('orderIds');
+  const orderIdParam = searchParams.get('orderId');
+  const checkoutParam = searchParams.get('checkout') === '1';
+  const tableIdParam = searchParams.get('tableId');
+  const tableNameParam = searchParams.get('tableName');
 
   const shortcuts = settings.pos.shortcuts;
   const catalogue = useAsync(() => catalogService.listProducts({ status: 'active' }), []);
@@ -93,6 +102,52 @@ export function POSPage() {
     if (!activeCategory) return [];
     return rows.filter(p => p.categoryId === activeCategory.id);
   }, [catalogue.data, activeCategory]);
+
+  useEffect(() => {
+    let ids: string[] = [];
+    if (orderIdsParamRaw) {
+      ids = orderIdsParamRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (orderIdParam) {
+      ids = [orderIdParam];
+    }
+    if (!ids.length) return;
+
+    const key = ids.join(',');
+    if (handledOrderRef.current === key) return;
+    handledOrderRef.current = key;
+    pendingCheckoutRef.current = checkoutParam;
+
+    void cart.resumeOrders(ids).catch((err) => {
+      toast.error('Failed to load order', toUserMessage(err));
+    });
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('orderId');
+    next.delete('orderIds');
+    next.delete('checkout');
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderIdsParamRaw, orderIdParam]);
+
+  useEffect(() => {
+    if (!pendingCheckoutRef.current) return;
+    if (cart.items.length > 0) {
+      pendingCheckoutRef.current = false;
+      setPaymentOpen(true);
+    }
+  }, [cart.items.length]);
+
+  useEffect(() => {
+    if (!tableIdParam) return;
+    const name = tableNameParam || '';
+    void handleTableSelect({ id: tableIdParam, name, status: 'free' });
+    const next = new URLSearchParams(searchParams);
+    next.delete('tableId');
+    next.delete('tableName');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableIdParam]);
 
   const addResult = (result: { ok: boolean; message?: string; }) => {
     if (!result.ok && result.message) toast.warning('Check the cart', result.message);
@@ -165,7 +220,6 @@ export function POSPage() {
       const variant = match.variantId ? match.product.variants.find((v: any) => v.id === match.variantId) : undefined;
       if (match.product.hasVariants && !variant) {
         setVariantProduct(match.product);
-        // No anchor element for scan — fallback to body
         setVariantAnchor(document.body as HTMLElement);
         return;
       }
@@ -187,9 +241,14 @@ export function POSPage() {
       return;
     }
     if (action === 'kitchen') {
+      const wasEditing = cart.editingOrderIds.length === 1;
       const result = await cart.sendToKitchen(cart.editingOrderId || undefined);
       if (result.ok) {
-        toast.success('Order Sent', cart.editingOrderId ? 'Order updated in Preparing.' : 'Sent to Kitchen and added to Preparing.');
+        if (result.order) {
+          printKitchenTicket(result.order);
+          printOrderCounterReceipt(result.order);
+        }
+        toast.success('Order Placed', wasEditing ? 'Order updated.' : 'Order placed successfully.');
       } else if (result.message) {
         toast.error('Failed', result.message);
       }
@@ -211,7 +270,7 @@ export function POSPage() {
     Escape: () => {
       setVariantProduct(null); setVariantAnchor(null);
       setCustomerOpen(false); setTableOpen(false);
-      setDiscountOpen(false); setPreparingOpen(false); setDealsOpen(false); setPaymentOpen(false); setHelpOpen(false);
+      setDiscountOpen(false); setDealsOpen(false); setPaymentOpen(false); setHelpOpen(false);
       setCategoryModalOpen(false);
     },
   });
@@ -228,9 +287,6 @@ export function POSPage() {
         cashierId: user.id,
         cashierName: user.name ?? user.email ?? 'Cashier',
       });
-      if (cart.activeTable) {
-        await tablesService.updateTable(cart.activeTable.id, { status: 'free' });
-      }
       setPaymentOpen(false);
       setCartOpen(false);
     } catch (error) {
@@ -238,8 +294,37 @@ export function POSPage() {
     }
   };
 
+  const handleTableSelect = async (table: TableSelection) => {
+    cart.setActiveTable({ id: table.id, name: table.name });
+    setTableOpen(false);
+
+    try {
+      const list = await salesService.listOrders();
+      const tableOrders = list.filter((o: any) => {
+        const tid = String(o.tableId ?? o.table_id ?? '');
+        const st = String(o.status || '').toLowerCase();
+        return tid === String(table.id) && !['completed', 'cancelled'].includes(st);
+      });
+      const refOrder = tableOrders[0];
+      if (refOrder) {
+        const cname = refOrder.customerName || refOrder.customer_name || '';
+        const cphone = refOrder.customerPhone || refOrder.customer_phone || '';
+        const cid = refOrder.customerId || refOrder.customer_id || '';
+        if (cname || cphone) {
+          cart.setCustomer({
+            id: cid || 'walk-in',
+            name: cname || 'Walk-in',
+            phone: cphone || '',
+          });
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const cartPanel = (
-    <CartPanel
+        <CartPanel
       items={cart.items}
       totals={cart.totals}
       customer={cart.customer}
@@ -250,6 +335,7 @@ export function POSPage() {
       onStep={(key, delta) => addResult(cart.changeQuantity(key, delta))}
       onPrice={(key, price) => addResult(cart.setUnitPrice(key, price))}
       onLineDiscount={cart.setItemDiscount}
+      onToggleSendToKitchen={cart.setItemSendToKitchen}
       onRemove={cart.removeItem}
       onClear={() => setClearOpen(true)}
       onOpenCustomer={() => setCustomerOpen(true)}
@@ -272,11 +358,8 @@ export function POSPage() {
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
       <Box sx={{ flexShrink: 0 }}>
         <POSHeader
-          preparingCount={cart.activeOrders.length}
           dealsCount={dealsData.data?.length ?? 0}
-          onOpenPreparing={() => setPreparingOpen(true)}
           onOpenDeals={() => setDealsOpen(true)}
-          onNewSale={() => { cart.startNewSale(); setActiveCategory(null); setTerm(''); setCategoryModalOpen(false); }}
           onOpenHelp={() => setHelpOpen(true)}
           activeCategoryName={activeCategory?.name}
           onBack={() => { setActiveCategory(null); setTerm(''); setCategoryModalOpen(false); }}
@@ -356,7 +439,6 @@ export function POSPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Variant Popover — attached to clicked product card */}
       <VariantPicker
         product={variantProduct}
         anchorEl={variantAnchor}
@@ -367,11 +449,7 @@ export function POSPage() {
       <TablePicker
         open={tableOpen}
         onClose={() => setTableOpen(false)}
-        onSelect={async (table: Table) => {
-          cart.setActiveTable({ id: table.id, name: table.name });
-          setTableOpen(false);
-          try { await tablesService.updateTable(table.id, { status: 'occupied' }); } catch (e) { console.error(e); }
-        }}
+        onSelect={handleTableSelect}
       />
 
       <CustomerSelector
@@ -389,13 +467,6 @@ export function POSPage() {
       <DiscountDialog open={discountOpen} netAmount={cart.totals.subtotal - cart.totals.lineDiscount} current={cart.orderDiscount} onClose={() => setDiscountOpen(false)} onApply={(amount) => { cart.setOrderDiscount(amount); setDiscountOpen(false); }} />
 
       <DealsPopup open={dealsOpen} deals={dealsData.data ?? []} onClose={() => setDealsOpen(false)} onSelectDeal={handleSelectDeal} />
-
-      <PreparingOrdersDialog
-        open={preparingOpen}
-        orders={cart.activeOrders}
-        onClose={() => setPreparingOpen(false)}
-        onResume={(id) => { cart.resumeOrder(id); setPreparingOpen(false); }}
-      />
 
       <PaymentDialog open={paymentOpen} totals={cart.totals} customer={cart.customer} enabledMethods={settings.payments} submitting={cart.completing} errorMessage={paymentError} onClose={() => setPaymentOpen(false)} onComplete={completeSale} />
 

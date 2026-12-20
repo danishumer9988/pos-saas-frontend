@@ -35,7 +35,6 @@ function Metric({ label, value, tone }: {label: string;value: string;tone?: 'war
         {value}
       </Typography>
     </Box>);
-
 }
 
 export function ProductDetailPage() {
@@ -55,7 +54,6 @@ export function ProductDetailPage() {
         <Skeleton variant="rounded" height={180} />
         <Skeleton variant="rounded" height={280} />
       </Stack>);
-
   }
 
   const row = product.data;
@@ -87,7 +85,6 @@ export function ProductDetailPage() {
   { id: 'balance', label: 'Balance', align: 'right', render: (r) => formatNumber(r.balanceAfter) },
   { id: 'user', label: 'By', optional: true, render: (r) => r.userName }];
 
-
   return (
     <Box>
       <PageHeader
@@ -106,7 +103,6 @@ export function ProductDetailPage() {
           }
           </>
         } />
-      
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '320px 1fr' }, gap: 2, mb: 2 }}>
         <Paper variant="outlined" sx={{ p: 2 }}>
@@ -115,7 +111,7 @@ export function ProductDetailPage() {
             src={row.imageUrl}
             alt={row.name}
             sx={{ width: '100%', height: 210, objectFit: 'cover', borderRadius: 2, mb: 1.5 }} />
-          
+
           <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap' }} useFlexGap>
             <StatusChip status={stockStatus(row)} />
             <Chip size="small" variant="outlined" label={`${row.taxRate}% ${row.taxCategory}`} />
@@ -127,7 +123,7 @@ export function ProductDetailPage() {
         </Paper>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(3, 1fr)' }, gap: 1.5, alignContent: 'start' }}>
-          <Metric label="On hand" value={`${row.stock} ${row.unit.toLowerCase()}`} tone={row.stock <= row.reorderLevel ? 'warning' : undefined} />
+          <Metric label="On hand" value={`${row.stock} pcs`} tone={row.stock <= row.reorderLevel ? 'warning' : undefined} />
           <Metric label="Reserved" value={formatNumber(row.reserved)} />
           <Metric label="Available" value={formatNumber(Math.max(row.stock - row.reserved, 0))} />
           <Metric label="Cost price" value={formatMoney(row.costPrice)} />
@@ -160,7 +156,6 @@ export function ProductDetailPage() {
             initialSort={{ columnId: 'date', direction: 'desc' }}
             emptyTitle="No stock movements yet"
             emptyDescription="Sales, purchases and adjustments will appear here." />
-
           }
 
           {tab === 1 &&
@@ -173,7 +168,6 @@ export function ProductDetailPage() {
                 variant="body2"
                 fontWeight={700}
                 sx={{ width: 116, color: 'primary.main', textDecoration: 'none' }}>
-                
                     {sale.invoiceNo}
                   </Typography>
                   <Typography variant="body2" sx={{ flex: 1 }} noWrap>
@@ -201,7 +195,6 @@ export function ProductDetailPage() {
             title="No variants configured"
             description="Enable variants on the edit screen to sell this product in multiple sizes or pack sizes." /> :
 
-
           <Stack divider={<Divider />}>
                 {row.variants.map((variant) =>
             <Stack key={variant.id} direction="row" spacing={2} alignItems="center" sx={{ py: 1.1 }}>
@@ -217,7 +210,6 @@ export function ProductDetailPage() {
                     <StatusChip
                 status={variant.stock <= 0 ? 'out_of_stock' : 'in_stock'}
                 label={`${variant.stock} in stock`} />
-              
                   </Stack>
             )}
               </Stack>)
@@ -264,5 +256,4 @@ export function ProductDetailPage() {
         </Box>
       </Paper>
     </Box>);
-
 }

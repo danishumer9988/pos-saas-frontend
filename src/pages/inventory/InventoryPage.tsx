@@ -62,6 +62,10 @@ function unwrapList<T>(res: any): T[] {
   return [];
 }
 
+function effectiveCost(row: Product): number {
+  return row.costPrice > 0 ? row.costPrice : row.salePrice;
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                    Tabs                                    */
 /* -------------------------------------------------------------------------- */
@@ -90,10 +94,11 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
 
   const totals = useMemo(
     () => ({
-      cost: rows.reduce((sum, row) => sum + row.stock * row.costPrice, 0),
+      cost: rows.reduce((sum, row) => sum + row.stock * effectiveCost(row), 0),
       retail: rows.reduce((sum, row) => sum + row.stock * row.salePrice, 0),
       low: rows.filter((row) => row.stock > 0 && row.stock <= row.reorderLevel).length,
       out: rows.filter((row) => row.stock <= 0).length,
+      anyNoCost: rows.some((r) => r.costPrice === 0 && r.stock > 0),
     }),
     [rows]
   );
@@ -133,8 +138,8 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
       id: 'value',
       label: 'Stock value',
       align: 'right',
-      sortValue: (row) => row.stock * row.costPrice,
-      render: (row) => formatMoney(row.stock * row.costPrice),
+      sortValue: (row) => row.stock * effectiveCost(row),
+      render: (row) => formatMoney(row.stock * effectiveCost(row)),
     },
     { id: 'status', label: 'Status', render: (row) => <StatusChip status={stockStatus(row)} /> },
   ];
@@ -149,7 +154,11 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 1.5, mb: 2 }}>
         {[
-          { label: 'Stock value at cost', value: formatMoney(totals.cost) },
+          {
+            label: 'Stock value at cost',
+            value: formatMoney(totals.cost),
+            hint: totals.anyNoCost ? 'Some items have no cost price — sale price used' : undefined,
+          },
           { label: 'Retail value', value: formatMoney(totals.retail) },
           { label: 'Low stock lines', value: formatNumber(totals.low) },
           { label: 'Out of stock lines', value: formatNumber(totals.out) },
@@ -164,6 +173,11 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
             <Typography variant="h3" noWrap>
               {metric.value}
             </Typography>
+            {metric.hint && (
+              <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 0.25 }}>
+                {metric.hint}
+              </Typography>
+            )}
           </Box>
         ))}
       </Box>
@@ -295,6 +309,7 @@ function MovementsTab() {
 function AdjustmentsTab() {
   const toast = useToast();
   const [productId, setProductId] = useState('');
+  const [variantSku, setVariantSku] = useState('');
   const [direction, setDirection] = useState<'increase' | 'decrease'>('decrease');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState<AdjustmentReason>('damaged');
@@ -318,15 +333,29 @@ function AdjustmentsTab() {
   }, [debouncedHistorySearch]);
 
   const selected = (products.data ?? []).find((p) => p.id === productId);
+  const hasVariants = Boolean(selected?.hasVariants && (selected.variants?.length ?? 0) > 0);
+  const selectedVariant = hasVariants
+    ? (selected?.variants ?? []).find((v) => v.sku === variantSku)
+    : undefined;
   const historyRows = history.data ?? [];
 
+  const handleProductChange = (nextId: string) => {
+    setProductId(nextId);
+    setVariantSku(''); // reset variant when product changes
+  };
+
   const submit = async () => {
+    if (hasVariants && !variantSku) {
+      setError('This product has variants. Select a variant to adjust.');
+      return;
+    }
     setSaving(true);
     setError(null);
     setFieldErrors({});
     try {
       await http.post('/inventory/adjustments', {
         productId,
+        variantSku: hasVariants ? variantSku : undefined,
         direction,
         quantity: Number(quantity) || 0,
         reason,
@@ -335,6 +364,7 @@ function AdjustmentsTab() {
       toast.success('Stock adjusted', 'The movement has been recorded and stock updated.');
       setQuantity('');
       setNote('');
+      setVariantSku('');
       history.reload();
       products.reload();
     } catch (err) {
@@ -396,11 +426,13 @@ function AdjustmentsTab() {
             size="small"
             label="Product"
             value={productId}
-            onChange={(event) => setProductId(event.target.value)}
+            onChange={(event) => handleProductChange(event.target.value)}
             error={Boolean(fieldErrors.productId)}
             helperText={
               selected
-                ? `Current stock: ${selected.stock} ${selected.unit.toLowerCase()}`
+                ? hasVariants
+                  ? `This product has ${selected.variants?.length ?? 0} variants — select one below`
+                  : `Current stock: ${selected.stock} pcs`
                 : 'Choose the product to adjust'
             }
             required
@@ -412,6 +444,30 @@ function AdjustmentsTab() {
               </MenuItem>
             ))}
           </TextField>
+
+          {hasVariants && (
+            <TextField
+              select
+              size="small"
+              label="Variant"
+              value={variantSku}
+              onChange={(event) => setVariantSku(event.target.value)}
+              error={Boolean(fieldErrors.variantSku)}
+              helperText={
+                selectedVariant
+                  ? `Variant stock: ${selectedVariant.stock ?? 0} pcs (product total: ${selected?.stock ?? 0} pcs)`
+                  : 'Pick the variant you want to adjust'
+              }
+              required
+              fullWidth
+            >
+              {(selected?.variants ?? []).map((variant) => (
+                <MenuItem key={variant.sku} value={variant.sku}>
+                  {variant.label} — {variant.stock ?? 0} pcs ({variant.sku})
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
 
           <Box>
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.75 }}>
@@ -478,7 +534,7 @@ function AdjustmentsTab() {
             size="large"
             fullWidth
             onClick={submit}
-            disabled={saving || !productId || !quantity}
+            disabled={saving || !productId || !quantity || (hasVariants && !variantSku)}
           >
             {saving ? 'Recording…' : 'Record adjustment'}
           </Button>

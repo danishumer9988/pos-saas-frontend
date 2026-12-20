@@ -70,15 +70,15 @@ function writeCounters(counters: string[]) {
 
 function CurrentTab({
   onOpenTab,
+  onOpenCloseTab,
   openSessions,
-  reloadSessions,
 }: {
   onOpenTab: (t: RegisterTab) => void;
+  onOpenCloseTab: (sessionId: string) => void;
   openSessions: RegisterSession[];
   reloadSessions: () => void;
 }) {
   const { session, loading, error, reload } = useRegister();
-  const toast = useToast();
 
   if (loading) {
     return (
@@ -111,25 +111,6 @@ function CurrentTab({
       </Box>
     );
   }
-
-  const closeSession = async (s: RegisterSession) => {
-    const counted = window.prompt(
-      `Counted cash for ${s.registerName} (expected ${formatMoney(expectedCash(s))})`,
-      ''
-    );
-    if (counted === null) return;
-    try {
-      await opsService.closeRegister(s.id, {
-        countedCash: Math.round((Number(counted) || 0) * 100),
-        note: 'Closed from current session list',
-      });
-      toast.success('Register closed', s.registerName);
-      reloadSessions();
-      reload();
-    } catch (err) {
-      toast.error('Could not close register', toUserMessage(err));
-    }
-  };
 
   return (
     <Box>
@@ -176,7 +157,7 @@ function CurrentTab({
                     size="small"
                     variant="contained"
                     color="error"
-                    onClick={() => void closeSession(s)}
+                    onClick={() => onOpenCloseTab(s.id)}
                   >
                     Close
                   </Button>
@@ -479,14 +460,16 @@ function CloseTab({
   onDone,
   openSessions,
   reloadSessions,
+  preselectedSessionId,
 }: {
   onDone: () => void;
   openSessions: RegisterSession[];
   reloadSessions: () => void;
+  preselectedSessionId?: string;
 }) {
   const toast = useToast();
 
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string>(() => preselectedSessionId ?? '');
   const [counted, setCounted] = useState('');
   const [note, setNote] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -499,10 +482,14 @@ function CloseTab({
       setSelectedId('');
       return;
     }
+    if (preselectedSessionId && openSessions.some((s) => s.id === preselectedSessionId)) {
+      setSelectedId(preselectedSessionId);
+      return;
+    }
     if (!openSessions.some((s) => s.id === selectedId)) {
       setSelectedId(openSessions[0].id);
     }
-  }, [openSessions, selectedId]);
+  }, [openSessions, selectedId, preselectedSessionId]);
 
   const session = openSessions.find((s) => s.id === selectedId) ?? null;
 
@@ -790,6 +777,7 @@ export function RegisterPage() {
     rawTab === 'open' || rawTab === 'close' || rawTab === 'history' ? rawTab : 'current';
 
   const [counters, setCounters] = useState<string[]>(() => readCounters());
+  const [closeTargetId, setCloseTargetId] = useState<string>('');
 
   const allSessions = useAsync(() => opsService.listRegisters(), []);
   const openSessions = useMemo(() => {
@@ -854,6 +842,10 @@ export function RegisterPage() {
       {activeTab === 'current' && (
         <CurrentTab
           onOpenTab={setTab}
+          onOpenCloseTab={(id) => {
+            setCloseTargetId(id);
+            setTab('close');
+          }}
           openSessions={openSessions}
           reloadSessions={reloadSessions}
         />
@@ -868,9 +860,13 @@ export function RegisterPage() {
       )}
       {activeTab === 'close' && (
         <CloseTab
-          onDone={() => setTab('history')}
+          onDone={() => {
+            setCloseTargetId('');
+            setTab('history');
+          }}
           openSessions={openSessions}
           reloadSessions={reloadSessions}
+          preselectedSessionId={closeTargetId}
         />
       )}
       {activeTab === 'history' && <HistoryTab onOpenCurrent={() => setTab('current')} />}

@@ -29,12 +29,13 @@ import type { Category, Product } from '../../types/domain';
 interface VariantState { id: string; label: string; price: string; stock: string; }
 interface FormState {
   name: string; description: string; categoryId: string; unit: string;
+  costPrice: string;
   salePrice: string; stock: string; minimumStock: string; active: boolean;
   isOngoing: boolean; variants: VariantState[]; display_order: string; color: string;
 }
 const DEFAULT_UNIT = 'Piece';
 const EMPTY: FormState = {
-  name: '', description: '', categoryId: '', unit: DEFAULT_UNIT, salePrice: '',
+  name: '', description: '', categoryId: '', unit: DEFAULT_UNIT, costPrice: '0', salePrice: '',
   stock: '0', minimumStock: '0', active: true, isOngoing: false,
   variants: [], display_order: '0', color: ''
 };
@@ -99,6 +100,7 @@ export function ProductFormPage() {
       description: product.description || '',
       categoryId: product.categoryId || '',
       unit: product.unit || DEFAULT_UNIT,
+      costPrice: paisaToInput(product.costPrice || 0),
       salePrice: paisaToInput(product.salePrice || 0),
       stock: String(product.stock || 0),
       minimumStock: String(product.reorderLevel || 0),
@@ -178,6 +180,7 @@ export function ProductFormPage() {
       name: form.name.trim(), sku: `SKU-${Date.now()}`, barcode: '',
       description: form.description.trim(), categoryId: form.categoryId,
       unit: form.unit || DEFAULT_UNIT,
+      cost_price: parseAmount(form.costPrice || '0'),
       sale_price: form.variants.length ? processedVariants[0].price : parseAmount(form.salePrice),
       stock: form.isOngoing ? 0 : (form.variants.length ? processedVariants.reduce((sum, variant) => sum + variant.stock, 0) : Number(form.stock) || 0),
       reorder_level: form.isOngoing ? 0 : (form.variants.length ? 0 : Number(form.minimumStock) || 0),
@@ -229,6 +232,7 @@ export function ProductFormPage() {
                 {measurementUnits.map((unit) => <MenuItem key={unit} value={unit}>{unit}</MenuItem>)}
               </TextField>
               <TextField label="Display Order" type="number" value={form.display_order} onChange={(event) => set('display_order', event.target.value)} helperText={loadingOrder ? 'Checking existing products…' : `Next available position: ${categoryProducts.length ? Math.max(...categoryProducts.map((product) => Number(product.display_order) || 0)) + 1 : 0}`} fullWidth inputProps={{ min: 0 }} />
+              <TextField label="Cost Price" value={form.costPrice} onChange={(event) => set('costPrice', event.target.value.replace(/[^0-9.]/g, ''))} placeholder="e.g. 40" helperText="What you paid per unit — used for stock valuation" fullWidth />
               <Box sx={{ gridColumn: { xs: '1', md: '1 / -1' }, minWidth: 0 }}>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>CARD COLOR (OPTIONAL)</Typography>
                 <Stack direction="row" spacing={1.25} useFlexGap flexWrap="wrap" alignItems="center" sx={{ width: '100%' }}>

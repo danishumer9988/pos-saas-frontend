@@ -1,19 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
-import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import {
   Bar,
   BarChart,
@@ -30,14 +26,11 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { SectionCard } from '../../components/common/SectionCard';
 import { StatusChip } from '../../components/common/StatusChip';
 import { DataTable, type DataTableColumn } from '../../components/tables/DataTable';
-import { ExportDialog } from '../../components/modals/ExportDialog';
 import { useAsync } from '../../hooks/useAsync';
 import { catalogService } from '../../services/catalogService';
 import { http } from '../../services/real/http';
-import { useToast } from '../../contexts/ToastContext';
 import { formatMoney, formatNumber } from '../../utils/currency';
 import { daysAgoInput, todayInput } from '../../utils/datetime';
-import { exportRows } from '../../utils/dataExport';
 
 type ReportsTab = 'sales' | 'inventory' | 'purchases' | 'profit' | 'tax';
 
@@ -73,7 +66,6 @@ const getReserved = (p: any) => pnum(p.reserved);
 const getReorder = (p: any) => pnum(p.reorderLevel ?? p.reorder_level);
 const getOngoing = (p: any) => Boolean(p.isOngoing ?? p.is_ongoing);
 const getCategory = (p: any) => String(p.categoryName ?? p.category_name ?? 'Uncategorized');
-const getUnit = (p: any) => String(p.unit || 'Piece');
 
 function dayOf(value?: string | null): string {
   if (!value) return '';
@@ -89,60 +81,6 @@ function inRange(day: string, from: string, to: string): boolean {
   if (from && day < from) return false;
   if (to && day > to) return false;
   return true;
-}
-
-function ReportActions({
-  filename,
-  title,
-  rows,
-  columns,
-  withDateRange,
-  defaultFrom,
-  defaultTo,
-}: {
-  filename: string;
-  title: string;
-  rows: any[];
-  columns: { header: string; value: (row: any) => any }[];
-  withDateRange?: boolean;
-  defaultFrom?: string;
-  defaultTo?: string;
-}) {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  return (
-    <Stack direction="row" spacing={1} justifyContent="flex-end">
-      <Button
-        variant="outlined"
-        color="inherit"
-        startIcon={<PrintOutlinedIcon fontSize="small" />}
-        onClick={() => window.print()}
-      >
-        Print
-      </Button>
-      <Button
-        variant="contained"
-        startIcon={<FileDownloadOutlinedIcon fontSize="small" />}
-        onClick={() => setOpen(true)}
-        disabled={rows.length === 0}
-      >
-        Export
-      </Button>
-      <ExportDialog
-        open={open}
-        title={title}
-        rowCount={rows.length}
-        withDateRange={withDateRange}
-        defaultFrom={defaultFrom}
-        defaultTo={defaultTo}
-        onClose={() => setOpen(false)}
-        onExport={({ format }) => {
-          exportRows(filename, rows, columns, format);
-          toast.success('Export ready', 'Your report has been downloaded.');
-        }}
-      />
-    </Stack>
-  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -307,23 +245,6 @@ function SalesReportTab() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-        <ReportActions
-          filename="sales-report"
-          title="Export sales report"
-          rows={rows}
-          withDateRange
-          defaultFrom={from}
-          defaultTo={to}
-          columns={[
-            { header: 'Group', value: (r) => r.label },
-            { header: 'Transactions', value: (r) => r.transactions },
-            { header: 'Units', value: (r) => r.quantity },
-            { header: 'Revenue', value: (r) => r.revenue },
-          ]}
-        />
-      </Stack>
-
       <Box
         sx={{
           display: 'grid',
@@ -427,7 +348,6 @@ interface InvRow {
   name: string;
   sku: string;
   category: string;
-  unit: string;
   stock: number;
   reserved: number;
   available: number;
@@ -474,7 +394,6 @@ function InventoryReportTab() {
       if (p.name) byName.set(String(p.name).toLowerCase(), p);
     }
 
-    // Units sold from real sales (excluding cancelled)
     const soldMap = new Map<string, number>();
     for (const sale of sales) {
       const status = String(sale.status || '').toLowerCase();
@@ -517,7 +436,6 @@ function InventoryReportTab() {
         name: String(p.name || ''),
         sku: String(p.sku || ''),
         category: getCategory(p),
-        unit: getUnit(p),
         stock,
         reserved,
         available,
@@ -542,7 +460,6 @@ function InventoryReportTab() {
     if (view === 'ongoing') return allRows.filter((r) => r.isOngoing).sort((a, b) => b.sold - a.sold);
     if (view === 'fast')
       return [...allRows].filter((r) => r.sold > 0).sort((a, b) => b.sold - a.sold);
-    // slow
     return [...allRows].sort((a, b) => a.sold - b.sold);
   }, [allRows, view]);
 
@@ -594,7 +511,7 @@ function InventoryReportTab() {
       label: 'On hand',
       align: 'right',
       sortValue: (r) => r.stock,
-      render: (r) => (r.isOngoing ? '—' : `${formatNumber(r.stock)} ${r.unit}`),
+      render: (r) => (r.isOngoing ? '—' : `${formatNumber(r.stock)} pcs`),
     },
     {
       id: 'reserved',
@@ -652,25 +569,6 @@ function InventoryReportTab() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-        <ReportActions
-          filename="inventory-report"
-          title="Export inventory report"
-          rows={viewRows}
-          columns={[
-            { header: 'Product', value: (r) => r.name },
-            { header: 'SKU', value: (r) => r.sku },
-            { header: 'Category', value: (r) => r.category },
-            { header: 'Type', value: (r) => (r.isOngoing ? 'Ongoing' : 'Stock') },
-            { header: 'On hand', value: (r) => r.stock },
-            { header: 'Available', value: (r) => r.available },
-            { header: 'Units sold', value: (r) => r.sold },
-            { header: 'Cost value', value: (r) => r.costValue },
-            { header: 'Retail value', value: (r) => r.retailValue },
-          ]}
-        />
-      </Stack>
-
       <Box
         sx={{
           display: 'grid',
@@ -820,24 +718,6 @@ function PurchasesReportTab() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-        <ReportActions
-          filename="purchase-report"
-          title="Export purchase report"
-          rows={rows}
-          withDateRange
-          defaultFrom={from}
-          defaultTo={to}
-          columns={[
-            { header: 'Supplier', value: (r) => r.label },
-            { header: 'Orders', value: (r) => r.orders },
-            { header: 'Total', value: (r) => r.total },
-            { header: 'Paid', value: (r) => r.paid },
-            { header: 'Outstanding', value: (r) => r.due },
-          ]}
-        />
-      </Stack>
-
       <Box
         sx={{
           display: 'grid',
@@ -1054,25 +934,6 @@ function ProfitReportTab() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-        <ReportActions
-          filename="profit-report"
-          title="Export profit & loss"
-          rows={rows}
-          withDateRange
-          defaultFrom={from}
-          defaultTo={to}
-          columns={[
-            { header: 'Date', value: (r) => r.label },
-            { header: 'Revenue', value: (r) => r.revenue },
-            { header: 'Cost of goods', value: (r) => r.cost },
-            { header: 'Gross profit', value: (r) => r.grossProfit },
-            { header: 'Expenses', value: (r) => r.expenses },
-            { header: 'Net profit', value: (r) => r.netProfit },
-          ]}
-        />
-      </Stack>
-
       <Box
         sx={{
           display: 'grid',
@@ -1264,23 +1125,6 @@ function TaxReportTab() {
 
   return (
     <Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
-        <ReportActions
-          filename="tax-report"
-          title="Export tax report"
-          rows={rows}
-          withDateRange
-          defaultFrom={from}
-          defaultTo={to}
-          columns={[
-            { header: 'Rate', value: (r) => `${r.rate}%` },
-            { header: 'Taxed lines', value: (r) => r.invoices },
-            { header: 'Taxable amount', value: (r) => r.taxableAmount },
-            { header: 'Tax collected', value: (r) => r.taxCollected },
-          ]}
-        />
-      </Stack>
-
       <Box
         sx={{
           display: 'grid',

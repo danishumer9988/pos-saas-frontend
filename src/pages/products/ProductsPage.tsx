@@ -60,7 +60,6 @@ function AllProductsTab({ onNewProduct }: { onNewProduct: () => void }) {
       return <Chip size="small" label="Ongoing" color="primary" variant="outlined" />;
     }
     const value = Number(r.stock) || 0;
-    const unit = r.unit || 'pcs';
     const out = value <= 0;
     const low = !out && value <= r.reorderLevel;
     return (
@@ -70,7 +69,7 @@ function AllProductsTab({ onNewProduct }: { onNewProduct: () => void }) {
           fontWeight={700}
           color={out ? 'error.main' : low ? 'warning.main' : 'text.primary'}
         >
-          {value} {unit}
+          {value} pcs
         </Typography>
         {out && <Typography variant="caption" color="error.main">Out of stock</Typography>}
         {low && <Typography variant="caption" color="warning.main">Reorder at {r.reorderLevel}</Typography>}

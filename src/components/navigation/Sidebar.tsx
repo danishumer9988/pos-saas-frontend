@@ -50,14 +50,17 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
   const { can, role } = auth;
   const { isUnlocked, requestUnlock, lockSection, lockAll } = useSectionAccess();
 
-  const [openSection, setOpenSection] = useState<SectionId | null>(null);
+  // Multiple sections can be open at once — e.g. Live POS and Admin side by side.
+  const [openSections, setOpenSections] = useState<SectionId[]>([]);
   const [openItems, setOpenItems] = useState<string[]>(() => itemsForPath(pathname));
 
   useEffect(() => {
     setOpenItems(itemsForPath(pathname));
     const section = sectionForPath(pathname);
     if (section && isUnlocked(section)) {
-      setOpenSection(section);
+      // Auto-open the section that contains the current route, without
+      // closing any other section the user already has open.
+      setOpenSections((cur) => (cur.includes(section) ? cur : [...cur, section]));
     }
   }, [pathname, isUnlocked]);
 
@@ -71,12 +74,14 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
       requestUnlock(sectionId);
       return;
     }
-    setOpenSection((cur) => (cur === sectionId ? null : sectionId));
+    setOpenSections((cur) =>
+      cur.includes(sectionId) ? cur.filter((s) => s !== sectionId) : [...cur, sectionId]
+    );
   };
 
   const handleLockSection = (sectionId: SectionId) => {
     lockSection(sectionId);
-    setOpenSection((cur) => (cur === sectionId ? null : cur));
+    setOpenSections((cur) => cur.filter((s) => s !== sectionId));
   };
 
   const handleLogout = async () => {
@@ -119,7 +124,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
 
         const SectionIcon = section.icon;
         const unlocked = isUnlocked(section.id);
-        const isOpen = unlocked && openSection === section.id;
+        const isOpen = unlocked && openSections.includes(section.id);
         const hasActiveChild = items.some((item) => itemMatchesPath(item, pathname));
 
         // ---- Collapsed (icon rail) mode: section items open inline as icons ----

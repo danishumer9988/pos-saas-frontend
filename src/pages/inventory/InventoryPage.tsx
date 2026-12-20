@@ -27,7 +27,6 @@ import SearchIcon from '@mui/icons-material/Search';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable, type DataTableColumn } from '../../components/tables/DataTable';
 import { StatusChip } from '../../components/common/StatusChip';
-import { ExportDialog } from '../../components/modals/ExportDialog';
 import { useAsync } from '../../hooks/useAsync';
 import { useDebouncedValue } from '../../hooks/useDebounce';
 import { catalogService, type StockStatusFilter } from '../../services/catalogService';
@@ -37,7 +36,6 @@ import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatMoney, formatNumber } from '../../utils/currency';
 import { formatDateTime } from '../../utils/datetime';
-import { exportRows } from '../../utils/dataExport';
 import { stockStatus } from '../../data/catalog';
 import type {
   AdjustmentReason,
@@ -74,12 +72,10 @@ interface OverviewTabProps {
 }
 
 function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
-  const toast = useToast();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 250);
   const [stock, setStock] = useState<StockStatusFilter>('all');
-  const [exportOpen, setExportOpen] = useState(false);
 
   const inventory = useAsync(
     () => catalogService.listInventory({ search: debounced }),
@@ -146,9 +142,6 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
   return (
     <Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end" sx={{ mb: 2 }}>
-        <Button onClick={() => setExportOpen(true)} variant="outlined" color="inherit">
-          Export
-        </Button>
         <Button onClick={onOpenAdjustments} variant="contained">
           Adjust stock
         </Button>
@@ -206,29 +199,6 @@ function OverviewTab({ onOpenAdjustments, onOpenMovements }: OverviewTabProps) {
             </Button>
           </>
         }
-      />
-
-      <ExportDialog
-        open={exportOpen}
-        title="Export inventory"
-        rowCount={rows.length}
-        onClose={() => setExportOpen(false)}
-        onExport={({ format }) => {
-          exportRows(
-            'inventory',
-            rows,
-            [
-              { header: 'Product', value: (row) => row.name },
-              { header: 'SKU', value: (row) => row.sku },
-              { header: 'On hand', value: (row) => row.stock },
-              { header: 'Reserved', value: (row) => row.reserved },
-              { header: 'Reorder level', value: (row) => row.reorderLevel },
-              { header: 'Stock value', value: (row) => row.stock * row.costPrice },
-            ],
-            format
-          );
-          toast.success('Export ready', 'Your inventory file has been downloaded.');
-        }}
       />
     </Box>
   );

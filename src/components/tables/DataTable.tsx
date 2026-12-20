@@ -129,49 +129,63 @@ export function DataTable<T>({
   return (
     <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
       {(search || toolbar) &&
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={1.5}
-        alignItems={{ xs: 'stretch', md: 'center' }}
-        sx={{ p: 1.5 }}>
-        
+      <Box
+        component="form"
+        autoComplete="off"
+        onSubmit={(event: React.FormEvent) => event.preventDefault()}
+        sx={{ p: 1.5 }}
+      >
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={1.5}
+          alignItems={{ xs: 'stretch', md: 'center' }}
+        >
           {search &&
-        <TextField
-          value={search.value}
-          onChange={(event) => {
-            search.onChange(event.target.value);
-            setPage(0);
-          }}
-          placeholder={search.placeholder ?? 'Search…'}
-          inputProps={{ 'aria-label': search.placeholder ?? 'Search' }}
-          sx={{ minWidth: { md: 280 } }}
-          InputProps={{
-            startAdornment:
-            <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
+          <TextField
+            value={search.value}
+            onChange={(event) => {
+              search.onChange(event.target.value);
+              setPage(0);
+            }}
+            placeholder={search.placeholder ?? 'Search…'}
+            /* Chrome autofill fix: `new-password` is the strictest value
+               Chrome respects for "never autofill here". Plain `off` is
+               usually ignored by Chrome's heuristics (it sees the word
+               "phone"/"email"/"name" in the placeholder and fills it in). */
+            autoComplete="new-password"
+            inputProps={{
+              'aria-label': search.placeholder ?? 'Search',
+              autoComplete: 'new-password',
+            }}
+            sx={{ minWidth: { md: 280 } }}
+            InputProps={{
+              startAdornment:
+              <InputAdornment position="start">
+                      <SearchIcon fontSize="small" />
+                    </InputAdornment>
 
-          }} />
+            }} />
 
-        }
-          <Stack
-          direction="row"
-          spacing={1}
-          alignItems="center"
-          flexWrap="wrap"
-          useFlexGap
-          sx={{ ml: { md: 'auto' } }}>
-          
-            {toolbar}
-            {columns.some((c) => c.optional) &&
-          <Tooltip title="Show or hide columns">
-                <IconButton size="small" onClick={(event) => setColumnMenu(event.currentTarget)} aria-label="Columns">
-                  <ViewColumnIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
           }
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            flexWrap="wrap"
+            useFlexGap
+            sx={{ ml: { md: 'auto' } }}>
+
+              {toolbar}
+              {columns.some((c) => c.optional) &&
+            <Tooltip title="Show or hide columns">
+                  <IconButton size="small" onClick={(event) => setColumnMenu(event.currentTarget)} aria-label="Columns">
+                    <ViewColumnIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+            }
+            </Stack>
           </Stack>
-        </Stack>
+      </Box>
       }
 
       <Menu anchorEl={columnMenu} open={Boolean(columnMenu)} onClose={() => setColumnMenu(null)}>

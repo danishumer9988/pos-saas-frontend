@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -48,39 +48,18 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
   const navigate = useNavigate();
   const auth = useAuth();
   const { can, role } = auth;
-  const { unlocked, isUnlocked, requestUnlock, lockSection, lockAll } = useSectionAccess();
+  const { isUnlocked, requestUnlock, lockSection, lockAll } = useSectionAccess();
 
-  const [openSections, setOpenSections] = useState<SectionId[]>(() => {
-    const s = sectionForPath(pathname);
-    return s && isUnlocked(s) ? [s] : [];
-  });
+  const [openSection, setOpenSection] = useState<SectionId | null>(null);
   const [openItems, setOpenItems] = useState<string[]>(() => itemsForPath(pathname));
-  const prevUnlockedRef = useRef(unlocked);
 
   useEffect(() => {
     setOpenItems(itemsForPath(pathname));
-    const s = sectionForPath(pathname);
-    if (!s) return;
-    if (isUnlocked(s)) {
-      setOpenSections((prev) => (prev.includes(s) ? prev : [...prev, s]));
-    } else {
-      setOpenSections((prev) => prev.filter((id) => id !== s));
+    const section = sectionForPath(pathname);
+    if (section && isUnlocked(section)) {
+      setOpenSection(section);
     }
   }, [pathname, isUnlocked]);
-
-  useEffect(() => {
-    const prev = prevUnlockedRef.current;
-    const ids: SectionId[] = ['live-pos', 'admin'];
-    const newlyUnlocked = ids.filter((id) => !prev[id] && unlocked[id]);
-    const newlyLocked = ids.filter((id) => prev[id] && !unlocked[id]);
-    if (newlyUnlocked.length) {
-      setOpenSections((prevOpen) => Array.from(new Set([...prevOpen, ...newlyUnlocked])));
-    }
-    if (newlyLocked.length) {
-      setOpenSections((prevOpen) => prevOpen.filter((id) => !newlyLocked.includes(id)));
-    }
-    prevUnlockedRef.current = unlocked;
-  }, [unlocked]);
 
   const toggleItem = (label: string) =>
     setOpenItems((cur) =>
@@ -92,16 +71,12 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
       requestUnlock(sectionId);
       return;
     }
-    setOpenSections((prev) =>
-      prev.includes(sectionId)
-        ? prev.filter((id) => id !== sectionId)
-        : [...prev, sectionId]
-    );
+    setOpenSection((cur) => (cur === sectionId ? null : sectionId));
   };
 
   const handleLockSection = (sectionId: SectionId) => {
     lockSection(sectionId);
-    setOpenSections((prev) => prev.filter((id) => id !== sectionId));
+    setOpenSection((cur) => (cur === sectionId ? null : cur));
   };
 
   const handleLogout = async () => {
@@ -143,29 +118,24 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
         if (!items.length) return null;
 
         const SectionIcon = section.icon;
-        const unlockedSection = unlocked[section.id];
-        const isOpen = unlockedSection && openSections.includes(section.id);
+        const unlocked = isUnlocked(section.id);
+        const isOpen = unlocked && openSection === section.id;
         const hasActiveChild = items.some((item) => itemMatchesPath(item, pathname));
 
+        // ---- Collapsed (icon rail) mode: section items open inline as icons ----
         if (collapsed) {
-          const first = items.find((i) => !i.comingSoon && i.to);
-          const tooltip = unlockedSection
+          const tooltip = unlocked
             ? section.label
             : `${section.label} — locked (click to unlock)`;
-          const handleClick = () => {
-            if (!unlockedSection) {
-              requestUnlock(section.id);
-            } else if (first) {
-              navigate(first.to);
-              onNavigate?.();
-            }
-          };
+
           return (
-            <Box key={section.id} sx={{ px: 1, py: 0.75 }}>
+            <Box key={section.id} sx={{ px: 1, py: 0.5 }}>
               <Tooltip title={tooltip} placement="right">
                 <ListItemButton
-                  onClick={handleClick}
-                  selected={hasActiveChild}
+                  onClick={() => handleSectionClick(section.id)}
+                  selected={hasActiveChild || isOpen}
+                  aria-label={section.label}
+                  aria-expanded={isOpen}
                   sx={{
                     minHeight: 48,
                     justifyContent: 'center',
@@ -181,12 +151,12 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                   <ListItemIcon
                     sx={{
                       minWidth: 0,
-                      color: hasActiveChild ? 'primary.main' : 'text.secondary',
+                      color: hasActiveChild || isOpen ? 'primary.main' : 'text.secondary',
                     }}
                   >
                     <SectionIcon />
                   </ListItemIcon>
-                  {!unlockedSection && (
+                  {!unlocked && (
                     <LockOutlinedIcon
                       sx={{
                         position: 'absolute',
@@ -197,12 +167,99 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                       }}
                     />
                   )}
+                  {unlocked && (
+                    <ExpandLessIcon
+                      sx={{
+                        position: 'absolute',
+                        bottom: 4,
+                        right: 4,
+                        fontSize: 12,
+                        color: 'text.secondary',
+                        transform: isOpen ? 'rotate(0deg)' : 'rotate(180deg)',
+                        transition: 'transform 150ms ease',
+                      }}
+                    />
+                  )}
                 </ListItemButton>
               </Tooltip>
+
+              {unlocked && (
+                <Collapse in={isOpen} unmountOnExit timeout={180}>
+                  <List disablePadding sx={{ pt: 0.25 }}>
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const active = isActive(item.to);
+                      const soon = item.comingSoon;
+
+                      if (soon) {
+                        return (
+                          <Tooltip
+                            key={item.label}
+                            title={`${item.label} (coming soon)`}
+                            placement="right"
+                          >
+                            <Box component="span" sx={{ display: 'block' }}>
+                              <ListItemButton
+                                disabled
+                                sx={{
+                                  minHeight: 38,
+                                  justifyContent: 'center',
+                                  borderRadius: 1,
+                                  mb: 0.25,
+                                  opacity: 0.5,
+                                }}
+                              >
+                                <ListItemIcon sx={{ minWidth: 0 }}>
+                                  <Icon fontSize="small" />
+                                </ListItemIcon>
+                              </ListItemButton>
+                            </Box>
+                          </Tooltip>
+                        );
+                      }
+
+                      return (
+                        <Tooltip key={item.label} title={item.label} placement="right">
+                          <Box component="span" sx={{ display: 'block' }}>
+                            <ListItemButton
+                              component={RouterLink}
+                              to={item.to}
+                              onClick={onNavigate}
+                              selected={active}
+                              aria-label={item.label}
+                              sx={{
+                                minHeight: 38,
+                                justifyContent: 'center',
+                                borderRadius: 1,
+                                mb: 0.25,
+                                ...focusRing,
+                                '&.Mui-selected': {
+                                  bgcolor: 'action.selected',
+                                  '& .MuiListItemIcon-root': { color: 'primary.main' },
+                                },
+                              }}
+                            >
+                              <ListItemIcon
+                                sx={{
+                                  minWidth: 0,
+                                  color: active ? 'primary.main' : 'text.secondary',
+                                }}
+                              >
+                                <Icon fontSize="small" />
+                              </ListItemIcon>
+                            </ListItemButton>
+                          </Box>
+                        </Tooltip>
+                      );
+                    })}
+                  </List>
+                </Collapse>
+              )}
             </Box>
           );
         }
 
+        // ---- Expanded mode ----
         return (
           <Box key={section.id} sx={{ px: 1, pt: 1 }}>
             <Box
@@ -216,9 +273,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
               <ListItemButton
                 onClick={() => handleSectionClick(section.id)}
                 aria-expanded={isOpen}
-                aria-label={
-                  unlockedSection ? section.label : `${section.label} (locked)`
-                }
+                aria-label={unlocked ? section.label : `${section.label} (locked)`}
                 sx={{
                   flex: 1,
                   minHeight: 50,
@@ -234,7 +289,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                   sx={{
                     minWidth: 38,
                     color:
-                      isOpen || hasActiveChild || unlockedSection
+                      isOpen || hasActiveChild || unlocked
                         ? 'primary.main'
                         : 'text.secondary',
                   }}
@@ -249,7 +304,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                     color: isOpen || hasActiveChild ? 'primary.main' : 'text.primary',
                   }}
                 />
-                {!unlockedSection ? (
+                {!unlocked ? (
                   <LockOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                 ) : isOpen ? (
                   <ExpandLessIcon fontSize="small" sx={{ color: 'text.secondary' }} />
@@ -258,7 +313,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                 )}
               </ListItemButton>
 
-              {unlockedSection && (
+              {unlocked && (
                 <Tooltip title={`Lock ${section.label}`} placement="top">
                   <IconButton
                     size="small"
@@ -272,7 +327,7 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
               )}
             </Box>
 
-            {unlockedSection && (
+            {unlocked && (
               <Collapse in={isOpen} unmountOnExit timeout={200}>
                 <List disablePadding sx={{ pl: 1.5, pr: 0.5, pb: 1 }}>
                   {items.map((item) => {

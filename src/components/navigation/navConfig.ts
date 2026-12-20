@@ -1,6 +1,5 @@
 import type { SvgIconComponent } from '@mui/icons-material';
 import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
-import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import ChairOutlinedIcon from '@mui/icons-material/ChairOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
@@ -61,8 +60,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Tables & Floor Plan', to: '/tables', icon: ChairOutlinedIcon, module: 'pos' },
       { label: 'Reservation & Waiting List', to: '/reservations', icon: EventSeatIcon, module: 'pos' },
       { label: 'Dine-In Management', to: '/dine-in', icon: LocalDiningIcon, module: 'pos' },
-      { label: 'Takeaway Management', to: '', icon: TakeoutDiningIcon, module: 'pos', comingSoon: true },
-      { label: 'Delivery Management', to: '', icon: DeliveryDiningIcon, module: 'pos', comingSoon: true },
+      { label: 'Takeaway Management', to: '/takeaway', icon: TakeoutDiningIcon, module: 'pos' },
+      { label: 'Delivery Management', to: '/delivery', icon: DeliveryDiningIcon, module: 'pos' },
       { label: 'Inventory & Stock Management', to: '/inventory', icon: WarehouseOutlinedIcon, module: 'inventory' },
       { label: 'Customer Management', to: '/customers', icon: PeopleAltOutlinedIcon, module: 'customers' },
       { label: 'Staff & Attendance Management', to: '/employees', icon: BadgeOutlinedIcon, module: 'employees' },
@@ -71,27 +70,13 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/register',
         icon: AccountBalanceWalletOutlinedIcon,
         module: 'register',
-        children: [
-          { label: 'Current session', to: '/register' },
-          { label: 'Open register', to: '/register/open' },
-          { label: 'Close register', to: '/register/close' },
-          { label: 'Session history', to: '/register/history' },
-        ],
       },
-      { label: 'Tax & Service Charge Management', to: '/settings/tax', icon: PercentIcon, module: 'settings' },
+      { label: 'Tax & Service Charge Management', to: '/tax-service', icon: PercentIcon, module: 'settings' },
       {
         label: 'Reports & Analysis',
         to: '/reports',
         icon: InsightsOutlinedIcon,
         module: 'reports',
-        children: [
-          { label: 'Reports centre', to: '/reports' },
-          { label: 'Sales', to: '/reports/sales' },
-          { label: 'Inventory', to: '/reports/inventory' },
-          { label: 'Purchases', to: '/reports/purchases' },
-          { label: 'Profit', to: '/reports/profit' },
-          { label: 'Tax', to: '/reports/tax' },
-        ],
       },
       { label: 'Notifications', to: '/notifications', icon: NotificationsOutlinedIcon, module: 'notifications' },
     ],
@@ -101,47 +86,11 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Admin',
     icon: SettingsOutlinedIcon,
     items: [
-      {
-        label: 'Products',
-        to: '/products',
-        icon: Inventory2OutlinedIcon,
-        module: 'products',
-        children: [
-          { label: 'All products', to: '/products' },
-          { label: 'New product', to: '/products/new' },
-          { label: 'Categories', to: '/categories' },
-          { label: 'Deals', to: '/deals' },
-        ],
-      },
-      {
-        label: 'Purchases',
-        to: '/purchases',
-        icon: LocalShippingOutlinedIcon,
-        module: 'purchases',
-        children: [
-          { label: 'All purchases', to: '/purchases' },
-          { label: 'New purchase', to: '/purchases/new' },
-        ],
-      },
+      { label: 'Products', to: '/products', icon: Inventory2OutlinedIcon, module: 'products' },
+      { label: 'Purchases', to: '/purchases', icon: LocalShippingOutlinedIcon, module: 'purchases' },
       { label: 'Suppliers', to: '/suppliers', icon: StorefrontOutlinedIcon, module: 'suppliers' },
       { label: 'Expenses', to: '/expenses', icon: PaymentsOutlinedIcon, module: 'expenses' },
-      { label: 'Roles & Permissions', to: '/settings/roles', icon: AdminPanelSettingsOutlinedIcon, module: 'settings' },
-      {
-        label: 'Business Settings',
-        to: '/settings/business',
-        icon: SettingsOutlinedIcon,
-        module: 'settings',
-        children: [
-          { label: 'Overview', to: '/settings' },
-          { label: 'Business', to: '/settings/business' },
-          { label: 'POS Counters', to: '/settings/counters' },
-          { label: 'POS', to: '/settings/pos' },
-          { label: 'Receipt designer', to: '/settings/receipt' },
-          { label: 'Payment methods', to: '/settings/payments' },
-          { label: 'Printers', to: '/settings/printer' },
-          { label: 'Backup & data', to: '/settings/backup' },
-        ],
-      },
+      { label: 'Business Settings', to: '/settings/business', icon: SettingsOutlinedIcon, module: 'settings' },
       { label: 'Audit Logs', to: '/audit-logs', icon: HistoryOutlinedIcon, module: 'audit' },
     ],
   },

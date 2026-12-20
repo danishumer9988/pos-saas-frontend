@@ -39,7 +39,10 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const collapsed = isTablet ? true : preference;
+  // Sidebar collapses only when the user toggles it (or via stored preference).
+  // Previously tablet breakpoint forced collapsed, which made the hamburger
+  // button appear broken on medium screens.
+  const collapsed = preference;
   const width = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
 
   useEffect(() => {

@@ -12,7 +12,7 @@ import { useSettings } from '../../contexts/SettingsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { toUserMessage } from '../../services/errors';
 
-export function BusinessSettingsPage() {
+export function BusinessSettingsPage({ inTab = false }: { inTab?: boolean }) {
   const { user, updateProfile } = useAuth();
   const { settings, loading, saving, updateSettings } = useSettings();
   const toast = useToast();
@@ -40,11 +40,9 @@ export function BusinessSettingsPage() {
     setError(null);
     setWorking(true);
     try {
-      // 1. Update user profile if changed
       if (fullName !== user?.name || email !== user?.email) {
         await updateProfile({ name: fullName, email });
       }
-      // 2. Update business & locale settings
       await updateSettings('business', business);
       await updateSettings('locale', locale);
       toast.success('Profile saved', 'Your details and business profile have been updated.');
@@ -59,16 +57,25 @@ export function BusinessSettingsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Business profile"
-        description="These details appear on receipts, invoices and reports."
-        crumbs={[{ label: 'Settings', to: '/settings' }, { label: 'Business' }]}
-        actions={
+      {!inTab && (
+        <PageHeader
+          title="Business profile"
+          description="These details appear on receipts, invoices and reports."
+          crumbs={[{ label: 'Settings', to: '/settings' }, { label: 'Business' }]}
+          actions={
+            <Button variant="contained" onClick={save} disabled={isSaving}>
+              {isSaving ? 'Saving…' : 'Save changes'}
+            </Button>
+          }
+        />
+      )}
+      {inTab && (
+        <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
           <Button variant="contained" onClick={save} disabled={isSaving}>
             {isSaving ? 'Saving…' : 'Save changes'}
           </Button>
-        }
-      />
+        </Stack>
+      )}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
@@ -187,7 +194,7 @@ export function BusinessSettingsPage() {
               </TextField>
             </Stack>
           </SectionCard>
-</Stack>
+        </Stack>
       </Box>
     </>
   );

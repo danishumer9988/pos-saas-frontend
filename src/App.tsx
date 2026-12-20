@@ -24,8 +24,6 @@ const SignupPage = lazyPage(() => import('./pages/auth/SignupPage'), 'SignupPage
 const TablesPage = lazyPage(() => import('./pages/tables/TablesPage'), 'TablesPage');
 const KitchenDisplayPage = lazyPage(() => import('./pages/KitchenDisplayPage'), 'KitchenDisplayPage');
 const POSPage = lazyPage(() => import('./pages/POSPage'), 'POSPage');
-const DealsPage = lazyPage(() => import('./pages/products/DealsPage'), 'DealsPage');
-const CategoriesPage = lazyPage(() => import('./pages/products/CategoriesPage'), 'CategoriesPage');
 const ProductsPage = lazyPage(() => import('./pages/products/ProductsPage'), 'ProductsPage');
 const ProductFormPage = lazyPage(() => import('./pages/products/ProductFormPage'), 'ProductFormPage');
 const ProductDetailPage = lazyPage(() => import('./pages/products/ProductDetailPage'), 'ProductDetailPage');
@@ -34,40 +32,25 @@ const SalesPage = lazyPage(() => import('./pages/sales/SalesPage'), 'SalesPage')
 const InvoiceDetailPage = lazyPage(() => import('./pages/sales/InvoiceDetailPage'), 'InvoiceDetailPage');
 const NewReturnPage = lazyPage(() => import('./pages/sales/NewReturnPage'), 'NewReturnPage');
 const PurchasesPage = lazyPage(() => import('./pages/purchases/PurchasesPage'), 'PurchasesPage');
-const PurchaseFormPage = lazyPage(() => import('./pages/purchases/PurchaseFormPage'), 'PurchaseFormPage');
 const PurchaseDetailPage = lazyPage(() => import('./pages/purchases/PurchaseDetailPage'), 'PurchaseDetailPage');
 const CustomersPage = lazyPage(() => import('./pages/customers/CustomersPage'), 'CustomersPage');
 const CustomerDetailPage = lazyPage(() => import('./pages/customers/CustomerDetailPage'), 'CustomerDetailPage');
 const SuppliersPage = lazyPage(() => import('./pages/suppliers/SuppliersPage'), 'SuppliersPage');
 const SupplierDetailPage = lazyPage(() => import('./pages/suppliers/SupplierDetailPage'), 'SupplierDetailPage');
 const ExpensesPage = lazyPage(() => import('./pages/ExpensesPage'), 'ExpensesPage');
-const RegisterCurrentPage = lazyPage(() => import('./pages/register/RegisterCurrentPage'), 'RegisterCurrentPage');
-const OpenRegisterPage = lazyPage(() => import('./pages/register/OpenRegisterPage'), 'OpenRegisterPage');
-const CloseRegisterPage = lazyPage(() => import('./pages/register/CloseRegisterPage'), 'CloseRegisterPage');
-const RegisterHistoryPage = lazyPage(() => import('./pages/register/RegisterHistoryPage'), 'RegisterHistoryPage');
+const RegisterPage = lazyPage(() => import('./pages/register/RegisterPage'), 'RegisterPage');
 const EmployeesPage = lazyPage(() => import('./pages/employees/EmployeesPage'), 'EmployeesPage');
 const EmployeeDetailPage = lazyPage(() => import('./pages/employees/EmployeeDetailPage'), 'EmployeeDetailPage');
-const ReportsCentrePage = lazyPage(() => import('./pages/reports/ReportsCentrePage'), 'ReportsCentrePage');
-const SalesReportPage = lazyPage(() => import('./pages/reports/SalesReportPage'), 'SalesReportPage');
-const InventoryReportPage = lazyPage(() => import('./pages/reports/InventoryReportPage'), 'InventoryReportPage');
-const PurchaseReportPage = lazyPage(() => import('./pages/reports/PurchaseReportPage'), 'PurchaseReportPage');
-const ProfitReportPage = lazyPage(() => import('./pages/reports/ProfitReportPage'), 'ProfitReportPage');
-const TaxReportPage = lazyPage(() => import('./pages/reports/TaxReportPage'), 'TaxReportPage');
+const ReportsPage = lazyPage(() => import('./pages/reports/ReportsPage'), 'ReportsPage');
 const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'), 'NotificationsPage');
 const AuditLogsPage = lazyPage(() => import('./pages/AuditLogsPage'), 'AuditLogsPage');
 const SettingsOverviewPage = lazyPage(() => import('./pages/settings/SettingsOverviewPage'), 'SettingsOverviewPage');
-const BusinessSettingsPage = lazyPage(() => import('./pages/settings/BusinessSettingsPage'), 'BusinessSettingsPage');
-const POSCountersPage = lazyPage(() => import('./pages/settings/POSCountersPage'), 'POSCountersPage');
-const PosSettingsPage = lazyPage(() => import('./pages/settings/PosSettingsPage'), 'PosSettingsPage');
-const ReceiptDesignerPage = lazyPage(() => import('./pages/settings/ReceiptDesignerPage'), 'ReceiptDesignerPage');
-const TaxSettingsPage = lazyPage(() => import('./pages/settings/TaxSettingsPage'), 'TaxSettingsPage');
-const PaymentSettingsPage = lazyPage(() => import('./pages/settings/PaymentSettingsPage'), 'PaymentSettingsPage');
-const RolesSettingsPage = lazyPage(() => import('./pages/settings/RolesSettingsPage'), 'RolesSettingsPage');
-const PrinterSettingsPage = lazyPage(() => import('./pages/settings/PrinterSettingsPage'), 'PrinterSettingsPage');
-const BackupSettingsPage = lazyPage(() => import('./pages/settings/BackupSettingsPage'), 'BackupSettingsPage');
 const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'), 'NotFoundPage');
 const ReservationsPage = lazyPage(() => import('./pages/reservations/ReservationsPage'), 'ReservationsPage');
 const DineInManagementPage = lazyPage(() => import('./pages/dinein/DineInManagementPage'), 'DineInManagementPage');
+const TakeawayManagementPage = lazyPage(() => import('./pages/channels/ChannelOrdersPage'), 'TakeawayManagementPage');
+const DeliveryManagementPage = lazyPage(() => import('./pages/channels/ChannelOrdersPage'), 'DeliveryManagementPage');
+const TaxServicePage = lazyPage(() => import('./pages/settings/TaxServicePage'), 'TaxServicePage');
 
 function PageFallback() {
   return (
@@ -94,17 +77,16 @@ export function App() {
 
               <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
                 <Route path="/dashboard" element={<RequirePermission module="dashboard"><DashboardPage /></RequirePermission>} />
-                <Route path="/dashboard" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>}/>
                 <Route path="/tables" element={<RequirePermission module="pos"><TablesPage /></RequirePermission>} />
                 <Route path="/pos" element={<RequirePermission module="pos"><POSPage /></RequirePermission>} />
                 <Route path="/kitchen" element={<RequirePermission module="pos"><KitchenDisplayPage /></RequirePermission>} />
 
-                <Route path="/categories" element={<RequirePermission module="products"><CategoriesPage /></RequirePermission>} />
-                <Route path="/deals" element={<RequirePermission module="products"><DealsPage /></RequirePermission>} />
                 <Route path="/products" element={<RequirePermission module="products"><ProductsPage /></RequirePermission>} />
                 <Route path="/products/new" element={<RequirePermission module="products" action="create"><ProductFormPage /></RequirePermission>} />
                 <Route path="/products/:id" element={<RequirePermission module="products"><ProductDetailPage /></RequirePermission>} />
                 <Route path="/products/:id/edit" element={<RequirePermission module="products" action="edit"><ProductFormPage /></RequirePermission>} />
+                <Route path="/categories" element={<Navigate to="/products?tab=categories" replace />} />
+                <Route path="/deals" element={<Navigate to="/products?tab=deals" replace />} />
 
                 <Route path="/inventory" element={<RequirePermission module="inventory"><InventoryPage /></RequirePermission>} />
                 <Route path="/inventory/movements" element={<Navigate to="/inventory?tab=movements" replace />} />
@@ -116,7 +98,7 @@ export function App() {
                 <Route path="/sales/:id" element={<RequirePermission module="sales"><InvoiceDetailPage /></RequirePermission>} />
 
                 <Route path="/purchases" element={<RequirePermission module="purchases"><PurchasesPage /></RequirePermission>} />
-                <Route path="/purchases/new" element={<RequirePermission module="purchases" action="create"><PurchaseFormPage /></RequirePermission>} />
+                <Route path="/purchases/new" element={<Navigate to="/purchases?tab=new" replace />} />
                 <Route path="/purchases/:id" element={<RequirePermission module="purchases"><PurchaseDetailPage /></RequirePermission>} />
 
                 <Route path="/customers" element={<RequirePermission module="customers"><CustomersPage /></RequirePermission>} />
@@ -127,38 +109,42 @@ export function App() {
 
                 <Route path="/expenses" element={<RequirePermission module="expenses"><ExpensesPage /></RequirePermission>} />
 
-                <Route path="/register" element={<RequirePermission module="register"><RegisterCurrentPage /></RequirePermission>} />
-                <Route path="/register/open" element={<RequirePermission module="register" action="create"><OpenRegisterPage /></RequirePermission>} />
-                <Route path="/register/close" element={<RequirePermission module="register" action="create"><CloseRegisterPage /></RequirePermission>} />
-                <Route path="/register/history" element={<RequirePermission module="register"><RegisterHistoryPage /></RequirePermission>} />
+                <Route path="/register" element={<RequirePermission module="register"><RegisterPage /></RequirePermission>} />
+                <Route path="/register/open" element={<Navigate to="/register?tab=open" replace />} />
+                <Route path="/register/close" element={<Navigate to="/register?tab=close" replace />} />
+                <Route path="/register/history" element={<Navigate to="/register?tab=history" replace />} />
 
                 <Route path="/employees" element={<RequirePermission module="employees"><EmployeesPage /></RequirePermission>} />
                 <Route path="/employees/:id" element={<RequirePermission module="employees"><EmployeeDetailPage /></RequirePermission>} />
 
-                <Route path="/reports" element={<RequirePermission module="reports"><ReportsCentrePage /></RequirePermission>} />
-                <Route path="/reports/sales" element={<RequirePermission module="reports"><SalesReportPage /></RequirePermission>} />
-                <Route path="/reports/inventory" element={<RequirePermission module="reports"><InventoryReportPage /></RequirePermission>} />
-                <Route path="/reports/purchases" element={<RequirePermission module="reports"><PurchaseReportPage /></RequirePermission>} />
-                <Route path="/reports/profit" element={<RequirePermission module="reports"><ProfitReportPage /></RequirePermission>} />
-                <Route path="/reports/tax" element={<RequirePermission module="reports"><TaxReportPage /></RequirePermission>} />
+                <Route path="/reports" element={<RequirePermission module="reports"><ReportsPage /></RequirePermission>} />
+                <Route path="/reports/sales" element={<Navigate to="/reports?tab=sales" replace />} />
+                <Route path="/reports/inventory" element={<Navigate to="/reports?tab=inventory" replace />} />
+                <Route path="/reports/purchases" element={<Navigate to="/reports?tab=purchases" replace />} />
+                <Route path="/reports/profit" element={<Navigate to="/reports?tab=profit" replace />} />
+                <Route path="/reports/tax" element={<Navigate to="/reports?tab=tax" replace />} />
 
                 <Route path="/notifications" element={<RequirePermission module="notifications"><NotificationsPage /></RequirePermission>} />
                 <Route path="/audit-logs" element={<RequirePermission module="audit"><AuditLogsPage /></RequirePermission>} />
 
-                <Route path="/settings" element={<RequirePermission module="settings"><SettingsOverviewPage /></RequirePermission>} />
-                <Route path="/settings/business" element={<RequirePermission module="settings" action="edit"><BusinessSettingsPage /></RequirePermission>} />
-                <Route path="/settings/counters" element={<RequirePermission module="settings"><POSCountersPage /></RequirePermission>} />
-                <Route path="/settings/pos" element={<RequirePermission module="settings" action="edit"><PosSettingsPage /></RequirePermission>} />
-                <Route path="/settings/receipt" element={<RequirePermission module="settings" action="edit"><ReceiptDesignerPage /></RequirePermission>} />
-                <Route path="/settings/tax" element={<RequirePermission module="settings" action="edit"><TaxSettingsPage /></RequirePermission>} />
-                <Route path="/settings/payments" element={<RequirePermission module="settings" action="edit"><PaymentSettingsPage /></RequirePermission>} />
+                {/* Business Settings — tabbed container (includes Roles & Permissions) */}
+                <Route path="/settings" element={<Navigate to="/settings/business" replace />} />
+                <Route path="/settings/business" element={<RequirePermission module="settings"><SettingsOverviewPage /></RequirePermission>} />
+                <Route path="/settings/counters" element={<Navigate to="/settings/business?tab=counters" replace />} />
+                <Route path="/settings/pos" element={<Navigate to="/settings/business?tab=pos" replace />} />
+                <Route path="/settings/receipt" element={<Navigate to="/settings/business?tab=receipt" replace />} />
+                <Route path="/settings/payments" element={<Navigate to="/settings/business?tab=payments" replace />} />
+                <Route path="/settings/printer" element={<Navigate to="/settings/business?tab=printer" replace />} />
+                <Route path="/settings/backup" element={<Navigate to="/settings/business?tab=backup" replace />} />
+                <Route path="/settings/roles" element={<Navigate to="/settings/business?tab=roles" replace />} />
+                <Route path="/settings/tax" element={<Navigate to="/tax-service" replace />} />
                 <Route path="/settings/users" element={<Navigate to="/employees" replace />} />
-                <Route path="/settings/roles" element={<RequirePermission module="settings"><RolesSettingsPage /></RequirePermission>} />
-                <Route path="/settings/printer" element={<RequirePermission module="settings" action="edit"><PrinterSettingsPage /></RequirePermission>} />
-                <Route path="/settings/backup" element={<RequirePermission module="settings" action="edit"><BackupSettingsPage /></RequirePermission>} />
+                <Route path="/tax-service" element={<RequirePermission module="settings" action="edit"><TaxServicePage /></RequirePermission>} />
 
                 <Route path="/reservations" element={<RequirePermission module="pos"><ReservationsPage /></RequirePermission>} />
                 <Route path="/dine-in" element={<RequirePermission module="pos"><DineInManagementPage /></RequirePermission>}/>
+                <Route path="/takeaway" element={<RequirePermission module="pos"><TakeawayManagementPage /></RequirePermission>}/>
+                <Route path="/delivery" element={<RequirePermission module="pos"><DeliveryManagementPage /></RequirePermission> }/>
 
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

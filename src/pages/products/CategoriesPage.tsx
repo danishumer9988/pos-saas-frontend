@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -10,6 +10,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
@@ -19,6 +20,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditIcon from '@mui/icons-material/Edit';
 import LocalFireDepartmentOutlinedIcon from '@mui/icons-material/LocalFireDepartmentOutlined';
+import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable, type DataTableColumn } from '../../components/tables/DataTable';
@@ -30,8 +32,10 @@ import type { Category } from '../../types/domain';
 
 type Station = 'kitchen' | 'direct';
 
-export function CategoriesPage() {
+export function CategoriesPage({ inTab = false }: { inTab?: boolean }) {
   const toast = useToast();
+  const customColorInputRef = useRef<HTMLInputElement>(null);
+
   const [rows, setRows] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +51,8 @@ export function CategoriesPage() {
     station: 'kitchen' as Station,
   });
   const [overwriteOrder, setOverwriteOrder] = useState(false);
+
+  const isCustomColor = Boolean(form.color) && !CATEGORY_COLORS.includes(form.color);
 
   const load = async () => {
     setLoading(true);
@@ -217,16 +223,25 @@ export function CategoriesPage() {
 
   return (
     <Box>
-      <PageHeader
-        title="Categories"
-        description="Organise products, define their station and measurement units."
-        crumbs={[{ label: 'Live POS' }, { label: 'Categories' }]}
-        actions={
+      {!inTab && (
+        <PageHeader
+          title="Categories"
+          description="Organise products, define their station and measurement units."
+          crumbs={[{ label: 'Live POS' }, { label: 'Categories' }]}
+          actions={
+            <Button startIcon={<AddIcon />} variant="contained" onClick={() => handleOpen()}>
+              Add category
+            </Button>
+          }
+        />
+      )}
+      {inTab && (
+        <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
           <Button startIcon={<AddIcon />} variant="contained" onClick={() => handleOpen()}>
             Add category
           </Button>
-        }
-      />
+        </Stack>
+      )}
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
@@ -321,12 +336,41 @@ export function CategoriesPage() {
                     }}
                   />
                 ))}
+                <Tooltip title="Pick custom colour">
+                  <Box
+                    role="button"
+                    aria-label="Pick custom colour"
+                    tabIndex={0}
+                    onClick={() => customColorInputRef.current?.click()}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') customColorInputRef.current?.click(); }}
+                    sx={{
+                      flex: '0 0 auto', width: 32, height: 32, borderRadius: '50%', cursor: 'pointer',
+                      border: isCustomColor ? '3px solid' : '1px dashed',
+                      borderColor: isCustomColor ? 'text.primary' : 'text.secondary',
+                      bgcolor: isCustomColor ? form.color : 'transparent',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      boxSizing: 'border-box',
+                      transition: 'transform 0.1s',
+                      '&:hover': { transform: 'scale(1.1)' },
+                    }}
+                  >
+                    <PaletteOutlinedIcon sx={{ fontSize: 18, color: isCustomColor ? 'white' : 'text.secondary' }} />
+                  </Box>
+                </Tooltip>
               </Stack>
               {form.color && (
                 <Button size="small" color="inherit" onClick={() => setForm({ ...form, color: '' })} sx={{ mt: 1, px: 0 }}>
                   Clear color
                 </Button>
               )}
+              <input
+                ref={customColorInputRef}
+                type="color"
+                value={form.color || '#176b87'}
+                onChange={(event) => setForm({ ...form, color: event.target.value })}
+                style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }}
+                aria-label="Custom colour picker"
+              />
             </Box>
 
             <TextField

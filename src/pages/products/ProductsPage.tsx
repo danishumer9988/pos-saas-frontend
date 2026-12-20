@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Link as RouterLink } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable, type DataTableColumn } from '../../components/tables/DataTable';
 import { useAsync } from '../../hooks/useAsync';
@@ -17,8 +20,12 @@ import { toUserMessage } from '../../services/errors';
 import { useToast } from '../../contexts/ToastContext';
 import { formatMoney } from '../../utils/currency';
 import type { Product } from '../../types/domain';
+import { CategoriesPage } from './CategoriesPage';
+import { DealsPage } from './DealsPage';
 
-export function ProductsPage() {
+type ProductsTab = 'all' | 'categories' | 'deals';
+
+function AllProductsTab({ onNewProduct }: { onNewProduct: () => void }) {
   const toast = useToast();
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 250);
@@ -118,27 +125,20 @@ export function ProductsPage() {
 
   return (
     <Box>
-      <PageHeader
-        title="Products"
-        description="Live stock and pricing across your catalogue."
-        crumbs={[{ label: 'Live POS' }, { label: 'Products' }]}
-        actions={
-          <Stack direction="row" spacing={1}>
-            <Button
-              startIcon={<RefreshIcon />}
-              variant="outlined"
-              color="inherit"
-              onClick={reload}
-              disabled={loading}
-            >
-              Refresh
-            </Button>
-            <Button startIcon={<AddIcon />} variant="contained" component={RouterLink} to="/products/new">
-              Add product
-            </Button>
-          </Stack>
-        }
-      />
+      <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mb: 2 }}>
+        <Button
+          startIcon={<RefreshIcon />}
+          variant="outlined"
+          color="inherit"
+          onClick={reload}
+          disabled={loading}
+        >
+          Refresh
+        </Button>
+        <Button startIcon={<AddIcon />} variant="contained" onClick={onNewProduct}>
+          Add product
+        </Button>
+      </Stack>
 
       <Box
         sx={{
@@ -181,12 +181,57 @@ export function ProductsPage() {
         emptyTitle="No products yet"
         emptyDescription="Add your first product to start selling."
         emptyAction={
-          <Button variant="contained" component={RouterLink} to="/products/new">
+          <Button variant="contained" onClick={onNewProduct}>
             Add product
           </Button>
         }
         initialSort={{ columnId: 'name', direction: 'asc' }}
       />
+    </Box>
+  );
+}
+
+export function ProductsPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: ProductsTab =
+    rawTab === 'categories' || rawTab === 'deals' ? rawTab : 'all';
+
+  const setTab = (tab: ProductsTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'all') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <Box>
+      <PageHeader
+        title="Products"
+        description="Manage products, categories and deals."
+        crumbs={[{ label: 'Admin' }, { label: 'Products' }]}
+      />
+
+      <Paper variant="outlined" sx={{ mb: 2, borderRadius: 2 }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, value) => setTab(value as ProductsTab)}
+          variant="scrollable"
+          scrollButtons="auto"
+          sx={{ px: 1 }}
+        >
+          <Tab value="all" label="All products" />
+          <Tab value="categories" label="Categories" />
+          <Tab value="deals" label="Deals" />
+        </Tabs>
+      </Paper>
+
+      {activeTab === 'all' && (
+        <AllProductsTab onNewProduct={() => navigate('/products/new')} />
+      )}
+      {activeTab === 'categories' && <CategoriesPage inTab />}
+      {activeTab === 'deals' && <DealsPage inTab />}
     </Box>
   );
 }

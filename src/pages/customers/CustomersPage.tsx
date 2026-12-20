@@ -168,6 +168,11 @@ export function CustomersPage() {
   const paged = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
   const openAddDialog = () => {
+    // Blur any focused field (esp. the search input) so Chrome's autofill
+    // doesn't queue a phone number against it when the dialog closes.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setForm({ name: '', phone: '', email: '', address: '', creditLimit: '' });
     setFormError(null);
     setDialogOpen(true);
@@ -215,16 +220,18 @@ export function CustomersPage() {
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }} component="form" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }}>
           <TextField
             size="small"
-            placeholder="Search name, phone or code"
+            placeholder="Search name, code or contact"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
+            autoComplete="new-password"
+            inputProps={{ autoComplete: 'new-password' }}
             sx={{ minWidth: 260, flex: 1 }}
             InputProps={{
               startAdornment: (
@@ -356,10 +363,16 @@ export function CustomersPage() {
         </Stack>
       </Paper>
 
-      <Dialog open={dialogOpen} onClose={() => !saving && setDialogOpen(false)} maxWidth="xs" fullWidth>
+      <Dialog
+        open={dialogOpen}
+        onClose={() => !saving && setDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ component: 'form', autoComplete: 'off', onSubmit: (e: React.FormEvent) => e.preventDefault() }}
+      >
         <DialogTitle>Add customer</DialogTitle>
         <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack spacing={2} sx={{ pt: 1 }} component="div">
             {formError && <Alert severity="error">{formError}</Alert>}
             <TextField
               label="Name *"
@@ -367,6 +380,8 @@ export function CustomersPage() {
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               disabled={saving}
+              autoComplete="off"
+              inputProps={{ autoComplete: 'off' }}
             />
             <TextField
               label="Phone"
@@ -374,6 +389,8 @@ export function CustomersPage() {
               value={form.phone}
               onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               disabled={saving}
+              autoComplete="off"
+              inputProps={{ autoComplete: 'off' }}
             />
             <TextField
               label="Email"
@@ -381,6 +398,8 @@ export function CustomersPage() {
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               disabled={saving}
+              autoComplete="off"
+              inputProps={{ autoComplete: 'off' }}
             />
             <TextField
               label="Address"
@@ -390,6 +409,8 @@ export function CustomersPage() {
               value={form.address}
               onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
               disabled={saving}
+              autoComplete="off"
+              inputProps={{ autoComplete: 'off' }}
             />
             <TextField
               label="Credit Limit (Rs.)"
@@ -398,6 +419,8 @@ export function CustomersPage() {
               value={form.creditLimit}
               onChange={(e) => setForm((f) => ({ ...f, creditLimit: e.target.value }))}
               disabled={saving}
+              autoComplete="off"
+              inputProps={{ autoComplete: 'off' }}
             />
           </Stack>
         </DialogContent>

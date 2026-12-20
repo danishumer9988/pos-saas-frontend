@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -48,7 +47,7 @@ type DealData = {
   components: DealComponentData[];
 };
 
-export function DealsPage() {
+export function DealsPage({ inTab = false }: { inTab?: boolean }) {
   const toast = useToast();
   const deals = useAsync(() => catalogService.listDeals(), []);
   const products = useAsync(() => catalogService.listProducts(), []);
@@ -296,14 +295,27 @@ export function DealsPage() {
 
   return (
     <Box>
-      <PageHeader
-        title="Deals"
-        description="Create combo deals and special offers."
-        crumbs={[
-          { label: 'Live POS' },
-          { label: 'Deals' },
-        ]}
-        actions={
+      {!inTab && (
+        <PageHeader
+          title="Deals"
+          description="Create combo deals and special offers."
+          crumbs={[
+            { label: 'Live POS' },
+            { label: 'Deals' },
+          ]}
+          actions={
+            <Button
+              startIcon={<AddIcon />}
+              variant="contained"
+              onClick={() => handleOpen()}
+            >
+              Create Deal
+            </Button>
+          }
+        />
+      )}
+      {inTab && (
+        <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
           <Button
             startIcon={<AddIcon />}
             variant="contained"
@@ -311,8 +323,8 @@ export function DealsPage() {
           >
             Create Deal
           </Button>
-        }
-      />
+        </Stack>
+      )}
 
       {deals.error && (
         <Alert severity="error" sx={{ mb: 2 }}>

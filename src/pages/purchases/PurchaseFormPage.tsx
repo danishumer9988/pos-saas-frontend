@@ -30,7 +30,7 @@ interface DraftLine {
   discount: string;
 }
 
-export function PurchaseFormPage() {
+export function PurchaseFormPage({ inTab = false }: { inTab?: boolean }) {
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -100,21 +100,33 @@ export function PurchaseFormPage() {
 
   return (
     <>
-      <PageHeader
-        title="New purchase"
-        description="Record goods received from a supplier. Stock and movements update on save."
-        crumbs={[{ label: 'Purchases', to: '/purchases' }, { label: 'New purchase' }]}
-        actions={
-        <>
-            <Button color="inherit" variant="outlined" onClick={() => navigate('/purchases')}>
-              Cancel
-            </Button>
-            <Button variant="contained" onClick={submit} disabled={saving || !supplierId || resolved.length === 0}>
-              {saving ? 'Savingâ€¦' : 'Save purchase'}
-            </Button>
-          </>
-        } />
-      
+      {!inTab && (
+        <PageHeader
+          title="New purchase"
+          description="Record goods received from a supplier. Stock and movements update on save."
+          crumbs={[{ label: 'Purchases', to: '/purchases' }, { label: 'New purchase' }]}
+          actions={
+            <>
+              <Button color="inherit" variant="outlined" onClick={() => navigate('/purchases')}>
+                Cancel
+              </Button>
+              <Button variant="contained" onClick={submit} disabled={saving || !supplierId || resolved.length === 0}>
+                {saving ? 'Saving…' : 'Save purchase'}
+              </Button>
+            </>
+          }
+        />
+      )}
+      {inTab && (
+        <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mb: 2 }}>
+          <Button color="inherit" variant="outlined" onClick={() => navigate('/purchases')}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={submit} disabled={saving || !supplierId || resolved.length === 0}>
+            {saving ? 'Saving…' : 'Save purchase'}
+          </Button>
+        </Stack>
+      )}
 
       {error &&
       <Alert severity="error" sx={{ mb: 2 }}>
@@ -133,7 +145,6 @@ export function PurchaseFormPage() {
               fullWidth
               required
               helperText="Only active suppliers are listed">
-              
               {(suppliers ?? []).map((supplier) =>
               <MenuItem key={supplier.id} value={supplier.id}>
                   {supplier.company}
@@ -145,7 +156,6 @@ export function PurchaseFormPage() {
               value={invoiceNo}
               onChange={(event) => setInvoiceNo(event.target.value)}
               fullWidth />
-            
             <TextField
               label="Date"
               type="date"
@@ -153,7 +163,6 @@ export function PurchaseFormPage() {
               onChange={(event) => setDate(event.target.value)}
               InputLabelProps={{ shrink: true }}
               fullWidth />
-            
           </Stack>
         </SectionCard>
 
@@ -164,11 +173,9 @@ export function PurchaseFormPage() {
             size="small"
             startIcon={<AddIcon fontSize="small" />}
             onClick={() => setLines([...lines, { productId: '', quantity: '1', cost: '', discount: '0' }])}>
-            
               Add line
             </Button>
           }>
-          
           <Stack spacing={1.5}>
             {lines.map((line, index) => {
               const product = products?.find((p) => p.id === line.productId);
@@ -185,7 +192,6 @@ export function PurchaseFormPage() {
                       setLines(next);
                     }}
                     sx={{ flex: 2, minWidth: 200 }}>
-                    
                     {(products ?? []).map((option) =>
                     <MenuItem key={option.id} value={option.id}>
                         {option.name}
@@ -201,7 +207,6 @@ export function PurchaseFormPage() {
                       setLines(next);
                     }}
                     sx={{ width: { md: 110 } }} />
-                  
                   <TextField
                     label="Unit cost"
                     value={line.cost}
@@ -211,7 +216,6 @@ export function PurchaseFormPage() {
                       setLines(next);
                     }}
                     sx={{ width: { md: 130 } }} />
-                  
                   <TextField
                     label="Discount"
                     value={line.discount}
@@ -221,10 +225,9 @@ export function PurchaseFormPage() {
                       setLines(next);
                     }}
                     sx={{ width: { md: 120 } }} />
-                  
                   <Box sx={{ minWidth: 110, textAlign: { md: 'right' } }}>
                     <Typography variant="caption" color="text.secondary" display="block">
-                      Line total {product ? `Â· ${product.taxRate}% tax` : ''}
+                      Line total {product ? `· ${product.taxRate}% tax` : ''}
                     </Typography>
                     <Typography variant="body2" fontWeight={700}>
                       {formatMoney(resolved.find((r) => r.productId === line.productId)?.total ?? 0)}
@@ -234,11 +237,9 @@ export function PurchaseFormPage() {
                     size="small"
                     onClick={() => setLines(lines.length === 1 ? lines : lines.filter((_, i) => i !== index))}
                     aria-label="Remove line">
-                    
                     <DeleteOutlineIcon fontSize="small" />
                   </IconButton>
                 </Stack>);
-
             })}
           </Stack>
         </SectionCard>
@@ -252,14 +253,12 @@ export function PurchaseFormPage() {
                 onChange={(event) => setPaid(event.target.value.replace(/[^0-9.]/g, ''))}
                 helperText={`Balance due ${formatMoney(Math.max(total - (Number(paid) || 0), 0))}`}
                 fullWidth />
-              
               <TextField
                 select
                 label="Payment method"
                 value={method}
                 onChange={(event) => setMethod(event.target.value as PaymentMethod)}
                 fullWidth>
-                
                 {['bank', 'cash', 'card', 'other'].map((option) =>
                 <MenuItem key={option} value={option} sx={{ textTransform: 'capitalize' }}>
                     {option}
@@ -267,36 +266,28 @@ export function PurchaseFormPage() {
                 )}
               </TextField>
             </Stack>
-            <Box sx={{ flex: 1, p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-              <Stack spacing={0.5}>
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography variant="body2" color="text.secondary">
-                    Subtotal
-                  </Typography>
-                  <Typography variant="body2">{formatMoney(subtotal)}</Typography>
-                </Stack>
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography variant="body2" color="text.secondary">
-                    Discount
-                  </Typography>
-                  <Typography variant="body2">âˆ’ {formatMoney(discountTotal)}</Typography>
-                </Stack>
-                <Stack direction="row" justifyContent="space-between">
-                  <Typography variant="body2" color="text.secondary">
-                    Tax
-                  </Typography>
-                  <Typography variant="body2">{formatMoney(tax)}</Typography>
-                </Stack>
-                <Divider sx={{ my: 0.75 }} />
-                <Stack direction="row" justifyContent="space-between" alignItems="baseline">
-                  <Typography variant="subtitle2">Total</Typography>
-                  <Typography variant="h3">{formatMoney(total)}</Typography>
-                </Stack>
+            <Stack spacing={1} sx={{ flex: 1 }}>
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="body2" color="text.secondary">Subtotal</Typography>
+                <Typography variant="body2" fontWeight={600}>{formatMoney(subtotal)}</Typography>
               </Stack>
-            </Box>
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="body2" color="text.secondary">Discount</Typography>
+                <Typography variant="body2" fontWeight={600}>{discountTotal > 0 ? `− ${formatMoney(discountTotal)}` : formatMoney(0)}</Typography>
+              </Stack>
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="body2" color="text.secondary">Tax</Typography>
+                <Typography variant="body2" fontWeight={600}>{formatMoney(tax)}</Typography>
+              </Stack>
+              <Divider />
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="subtitle1">Total</Typography>
+                <Typography variant="h3">{formatMoney(total)}</Typography>
+              </Stack>
+            </Stack>
           </Stack>
         </SectionCard>
       </Stack>
-    </>);
-
+    </>
+  );
 }
